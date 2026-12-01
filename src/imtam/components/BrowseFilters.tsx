@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Search, SlidersHorizontal, X } from "lucide-react";
+import { Calendar, List, Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -16,9 +16,14 @@ type Filters = {
   visitDateTo: string;
 };
 
-type Props = { filters: Filters; onChange: (filters: Filters) => void };
+type Props = {
+  filters: Filters;
+  onChange: (filters: Filters) => void;
+  view: "list" | "map";
+  onViewChange: (view: "list" | "map") => void;
+};
 
-export default function BrowseFilters({ filters, onChange }: Props) {
+export default function BrowseFilters({ filters, onChange, view, onViewChange }: Props) {
   const [open, setOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const update = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
@@ -47,6 +52,15 @@ export default function BrowseFilters({ filters, onChange }: Props) {
           className={`size-11 shrink-0 rounded-full border-transparent ${active ? "bg-filter-muted" : ""}`}>
           <SlidersHorizontal />
         </Button>
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-[10px] bg-neutral-100 p-1" role="group" aria-label={T.app.browseViewGroup}>
+          {([["list", T.app.viewList, List], ["map", T.app.viewMap, MapIcon]] as const).map(([v, label, Icon]) => (
+            <button key={v} type="button" aria-pressed={view === v} title={label} onClick={() => onViewChange(v)}
+              className={`flex h-7 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${view === v ? "bg-white text-[#008000] shadow-xs" : "text-neutral-400 hover:text-neutral-700"}`}>
+              <Icon className="h-4 w-4" />
+              <span className="sr-only">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
       <DialogContent aria-describedby={undefined}
         className="flex max-h-[85dvh] w-[calc(100vw-32px)] max-w-[420px] flex-col gap-0 rounded-[10px] p-0 sm:max-w-[420px] [&>button]:hidden">

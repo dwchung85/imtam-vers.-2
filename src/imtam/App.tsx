@@ -22,7 +22,7 @@ import {
   updateHouseApprovalDb,
 } from "./dbService";
 
-import { Info, Compass, LogIn, List, Map as MapIcon, X } from "lucide-react";
+import { Info, Compass, LogIn, X } from "lucide-react";
 import BrowseFilters from "./components/BrowseFilters";
 import HousesMap from "./components/HousesMap";
 import { T } from "./strings";
@@ -437,25 +437,9 @@ export default function App() {
                       setVisitDateFrom(filters.visitDateFrom);
                       setVisitDateTo(filters.visitDateTo);
                     }}
+                    view={browseView}
+                    onViewChange={changeBrowseView}
                   />
-
-                  <div className="flex justify-end">
-                    <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-[10px]" role="group" aria-label="보기 방식">
-                      {([["list", "목록", List], ["map", "지도", MapIcon]] as const).map(([v, label, Icon]) => (
-                        <button
-                          key={v}
-                          type="button"
-                          aria-pressed={browseView === v}
-                          title={label}
-                          onClick={() => changeBrowseView(v)}
-                          className={`flex items-center justify-center w-8 h-7 rounded-lg transition-colors cursor-pointer ${browseView === v ? "bg-white text-[#008000] shadow-xs" : "text-neutral-400 hover:text-neutral-700"}`}
-                        >
-                          <Icon className="w-4 h-4" />
-                          <span className="sr-only">{label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
 
                   {browseView === "map" && filteredHouses.length > 0 ? (
                     <div className="md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
