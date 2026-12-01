@@ -45,14 +45,13 @@ export default function BrowseFilters({ filters, onChange, view, onViewChange }:
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-1.5">
         {addressInput("browse-address")}
-        <Button variant="filter" size="icon" aria-label={T.app.filtersOpen} title={T.app.filtersOpen}
-          onClick={() => setOpen(true)}
-          className={`size-11 shrink-0 rounded-full border-transparent ${active ? "bg-filter-muted" : ""}`}>
-          <SlidersHorizontal />
-        </Button>
-        <div className="inline-flex shrink-0 items-center gap-1 rounded-[10px] bg-neutral-100 p-1" role="group" aria-label={T.app.browseViewGroup}>
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-[10px] bg-neutral-100 p-1" role="group" aria-label={T.app.browseToolsGroup}>
+          <button type="button" aria-label={T.app.filtersOpen} title={T.app.filtersOpen} aria-pressed={active} onClick={() => setOpen(true)}
+            className={`flex h-7 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${active ? "bg-white text-[#008000] shadow-xs" : "text-neutral-400 hover:text-neutral-700"}`}>
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
           {([["list", T.app.viewList, List], ["map", T.app.viewMap, MapIcon]] as const).map(([v, label, Icon]) => (
             <button key={v} type="button" aria-pressed={view === v} title={label} onClick={() => onViewChange(v)}
               className={`flex h-7 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${view === v ? "bg-white text-[#008000] shadow-xs" : "text-neutral-400 hover:text-neutral-700"}`}>

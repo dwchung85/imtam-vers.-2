@@ -14,7 +14,7 @@ export const T = {
     filtersTitle: "검색 조건",
     filtersOpen: "검색 필터 열기",
     filtersClose: "검색 필터 닫기",
-    browseViewGroup: "보기 방식",
+    browseToolsGroup: "검색 및 보기 방식",
     viewList: "목록",
     viewMap: "지도",
     filtersReset: "초기화",
