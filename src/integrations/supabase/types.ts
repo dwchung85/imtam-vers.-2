@@ -33,6 +33,7 @@ export type Database = {
           visit_date: string
           visit_time_slot: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           guest_id: string
@@ -86,6 +87,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           house_id: string
@@ -110,11 +112,11 @@ export type Database = {
       }
       houses: {
         Row: {
-          amenities: Json
+          amenities: NonNullable<Json>
           approval_status: string
           area: number | null
-          available_dates: Json
-          available_time_slots: Json
+          available_dates: NonNullable<Json>
+          available_time_slots: NonNullable<Json>
           bathrooms: number | null
           created_at: string
           description: string
@@ -123,7 +125,7 @@ export type Database = {
           host_name: string
           id: string
           image_url: string
-          image_urls: Json
+          image_urls: NonNullable<Json>
           lat: number | null
           lng: number | null
           location: string
@@ -142,12 +144,13 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          amenities?: Json
+          amenities?: NonNullable<Json>
           approval_status?: string
           area?: number | null
-          available_dates?: Json
-          available_time_slots?: Json
+          available_dates?: NonNullable<Json>
+          available_time_slots?: NonNullable<Json>
           bathrooms?: number | null
           created_at?: string
           description?: string
@@ -156,7 +159,7 @@ export type Database = {
           host_name?: string
           id?: string
           image_url?: string
-          image_urls?: Json
+          image_urls?: NonNullable<Json>
           lat?: number | null
           lng?: number | null
           location?: string
@@ -167,7 +170,7 @@ export type Database = {
           reject_reason?: string
           residency_doc_registration?: string
           residency_doc_utility?: string
-          residency_verified?: boolean | null
+          residency_verified?: never
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviews_count?: number
@@ -176,11 +179,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          amenities?: Json
+          amenities?: NonNullable<Json>
           approval_status?: string
           area?: number | null
-          available_dates?: Json
-          available_time_slots?: Json
+          available_dates?: NonNullable<Json>
+          available_time_slots?: NonNullable<Json>
           bathrooms?: number | null
           created_at?: string
           description?: string
@@ -189,7 +192,7 @@ export type Database = {
           host_name?: string
           id?: string
           image_url?: string
-          image_urls?: Json
+          image_urls?: NonNullable<Json>
           lat?: number | null
           lng?: number | null
           location?: string
@@ -200,7 +203,7 @@ export type Database = {
           reject_reason?: string
           residency_doc_registration?: string
           residency_doc_utility?: string
-          residency_verified?: boolean | null
+          residency_verified?: never
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviews_count?: number
@@ -231,6 +234,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           approved_at?: string | null
@@ -293,6 +297,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar?: string
           balance?: number
@@ -324,6 +329,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -349,6 +355,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           approved_at?: string | null
@@ -382,6 +389,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           balance_after: number
@@ -417,6 +425,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bank_account: string
@@ -449,6 +458,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           updated_at?: string
