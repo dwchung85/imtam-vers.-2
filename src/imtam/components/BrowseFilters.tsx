@@ -40,7 +40,7 @@ export default function BrowseFilters({ filters, onChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <div className="flex items-center gap-3 rounded-[10px] border border-border bg-filter-surface p-4 md:p-6">
+      <div className="flex items-center gap-3">
         {addressInput("browse-address")}
         <Button variant="filter" size="icon" aria-label={T.app.filtersOpen} title={T.app.filtersOpen}
           onClick={() => setOpen(true)}
