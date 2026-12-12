@@ -1,5 +1,27 @@
 // IMTAM 화면 문구 모음 — 모든 UI 텍스트는 이 파일에서 관리합니다.
 export const T = {
+  chat: {
+    open: "호스트와 대화하기",
+    guestTitlePrefix: "",
+    guestTitleSuffix: "님과의 대화",
+    hostTitle: "게스트 문의",
+    guestSelectLabel: "문의한 게스트",
+    loading: "대화를 불러오는 중",
+    loadFailed: "대화를 불러오지 못했습니다. 다시 열어 주세요.",
+    messagesLoadFailed: "메시지를 불러오지 못했습니다. 다시 시도해 주세요.",
+    sendFailed: "메시지를 보내지 못했습니다. 다시 시도해 주세요.",
+    ownConversationError: "자신의 집에는 새 게스트 문의를 만들 수 없습니다.",
+    accessDenied: "대화 참여자만 메시지를 확인하고 볼 수 있습니다.",
+    emptyMessage: "메시지를 입력해 주세요.",
+    messageTooLong: "메시지는 2,000자까지 입력할 수 있습니다.",
+    noConversations: "아직 도착한 문의가 없습니다.",
+    emptyTitle: "아직 메시지가 없습니다.",
+    emptyGuestDescription: "이 집에 대해 궁금한 점을 호스트에게 남겨 보세요.",
+    emptyHostDescription: "게스트의 첫 메시지를 기다리고 있습니다.",
+    inputLabel: "메시지 입력",
+    inputPlaceholder: "메시지를 입력하세요",
+    send: "전송",
+  },
   tourCostHelp: {
     ariaLabel: "투어 비용 설명 보기",
     title: "투어 비용이란?",

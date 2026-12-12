@@ -110,6 +110,99 @@ export type Database = {
           },
         ]
       }
+      house_conversations: {
+        Row: {
+          created_at: string
+          guest_id: string
+          guest_name: string
+          host_id: string
+          house_id: string
+          id: string
+          last_message_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          guest_id: string
+          guest_name?: string
+          host_id: string
+          house_id: string
+          id?: string
+          last_message_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          guest_id?: string
+          guest_name?: string
+          host_id?: string
+          house_id?: string
+          id?: string
+          last_message_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "house_conversations_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "house_conversations_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "house_conversations_house_id_fkey"
+            columns: ["house_id"]
+            isOneToOne: false
+            referencedRelation: "houses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      house_messages: {
+        Row: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          sender_id: string
+        }
+        Update: {
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "house_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "house_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "house_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       houses: {
         Row: {
           amenities: NonNullable<Json>

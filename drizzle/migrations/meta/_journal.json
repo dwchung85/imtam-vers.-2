@@ -57,6 +57,13 @@
       "when": 1795213732891,
       "tag": "0007_houses_residency_verified",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797057319058,
+      "tag": "0008_add_house_host_chat",
+      "breakpoints": true
     }
   ]
 }

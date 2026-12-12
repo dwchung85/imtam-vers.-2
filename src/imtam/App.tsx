@@ -582,7 +582,7 @@ export default function App() {
           onClose={() => setSelectedHouse(null)}
           onBook={handleBookHouse}
           
-          currentUserId={currentUser?.id || ""}
+          currentUser={currentUser}
           onRequireLogin={() => setIsAuthModalOpen(true)}
         />
       )}

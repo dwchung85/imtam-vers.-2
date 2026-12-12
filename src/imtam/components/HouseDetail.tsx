@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchFavoriteIds, setFavorite } from "../favorites";
-import { House, Booking, SlotLoad } from "../types";
+import { House, Booking, SlotLoad, UserProfile } from "../types";
 import LocationPickerMap from "./LocationPickerMap";
 import TourCostHelp from "./TourCostHelp";
+import HouseChatModal from "./HouseChatModal";
 import {
   X,
   Star,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   Heart,
   Clock,
+  MessageCircle,
   Coffee,
   Sparkles,
   ChevronLeft,
@@ -27,11 +29,18 @@ interface HouseDetailProps {
   onBook: (
     bookingData: Omit<Booking, "id" | "guestId" | "guestName" | "status" | "createdAt">,
   ) => Promise<string | null>;
-  currentUserId: string;
+  currentUser: UserProfile | null;
   onRequireLogin?: () => void;
 }
 
-export default function HouseDetail({ house, onClose, onBook, currentUserId, onRequireLogin }: HouseDetailProps) {
+export default function HouseDetail({
+  house,
+  onClose,
+  onBook,
+  currentUser,
+  onRequireLogin,
+}: HouseDetailProps) {
+  const currentUserId = currentUser?.id ?? "";
   // 호스트가 등록한 방문 가능 일정만 사용 (가짜 일정 생성 없음)
   const resolvedDates = house.availableDates ?? [];
   const resolvedTimeSlots = house.availableTimeSlots ?? [];
@@ -60,6 +69,7 @@ export default function HouseDetail({ house, onClose, onBook, currentUserId, onR
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [showBookingConfirm, setShowBookingConfirm] = useState<boolean>(false);
+  const [chatOpen, setChatOpen] = useState<boolean>(false);
 
   // 날짜·시간대별 이미 예약된 인원 로드 (중복/초과 예약 방지)
   useEffect(() => {
@@ -291,10 +301,27 @@ export default function HouseDetail({ house, onClose, onBook, currentUserId, onR
                       className="w-12 h-12 rounded-full object-cover border border-neutral-200"
                     />
                     <div>
-                      <h4 className="font-bold text-neutral-900">
-                        {T.houseDetail.verifiedPartnerPrefix}
-                        {house.hostName}
-                      </h4>
+                      <div className="flex items-center gap-1.5">
+                        <h4 className="font-bold text-neutral-900">
+                          {T.houseDetail.verifiedPartnerPrefix}
+                          {house.hostName}
+                        </h4>
+                        <button
+                          type="button"
+                          aria-label={T.chat.open}
+                          title={T.chat.open}
+                          onClick={() => {
+                            if (!currentUser) {
+                              onRequireLogin?.();
+                              return;
+                            }
+                            setChatOpen(true);
+                          }}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border border-[#008000] bg-white text-[#008000] transition-colors hover:bg-[#008000] hover:text-white cursor-pointer"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                       {/* Review info */}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-1 text-sm text-neutral-600">
                         {house.reviewsCount && house.reviewsCount > 0 && typeof house.rating === "number" ? (
@@ -542,6 +569,15 @@ export default function HouseDetail({ house, onClose, onBook, currentUserId, onR
             </div>
           </div>
         </div>
+      )}
+
+      {currentUser && (
+        <HouseChatModal
+          house={house}
+          currentUser={currentUser}
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+        />
       )}
     </div>
   );
