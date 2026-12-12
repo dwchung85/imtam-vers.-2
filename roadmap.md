@@ -1,5 +1,7 @@
 # Tasks
 
+- [x] 내집관리와 내정보 사이에 대화하기 탭을 추가하고 집별 대화 목록 연결; 모바일·PC에서 기존 대화와 메시지 입력칸 확인
+
 - [x] Link the user-owned Google Maps connection for custom-domain rendering and verify its browser key is synced; live Maps checks require the user to republish and validate on imtam.com.
 
 - [x] Add a top-right X that closes Toss checkout and cancels the unpaid order; verified actual Toss frame dismissal, saved cancellation, and mobile retry.

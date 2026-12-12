@@ -11,6 +11,8 @@
 
 Keep browse filter controls in BrowseFilters with parent-owned values so the search bar and centered popup dialog share the same live filtering state.
 
+Use ChatDashboard to list the signed-in user's existing house conversations and reuse HouseChatModal with an initial conversation ID so hosts open the selected guest thread directly.
+
 Profile photos are resized and square-cropped in the browser before updating `profiles.avatar`; this follows the existing database-backed image pattern and keeps uploads small without adding file storage infrastructure.
 
 Toss Payments money flows (checkout confirm, refund on cancel/reject, completion settlement) run only in server functions in `src/lib/payments.functions.ts`; a database trigger blocks browser code from changing booking payment state, so amounts and refunds can't be tampered with client-side.

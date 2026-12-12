@@ -7,6 +7,7 @@ import HostDashboard from "./components/HostDashboard";
 import MyInfoDashboard from "./components/MyInfoDashboard";
 import AdminDashboard from "./components/AdminDashboard";
 import GuestDashboard from "./components/GuestDashboard";
+import ChatDashboard from "./components/ChatDashboard";
 import AuthModal from "./components/AuthModal";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -40,7 +41,7 @@ export default function App() {
   
   const [seenGuestAlerts, setSeenGuestAlerts] = useState<string[] | null>(null);
   const [seenHostAlerts, setSeenHostAlerts] = useState<string[] | null>(null);
-  const [activeTab, setActiveTab] = useState<"browse" | "guest" | "host" | "myinfo" | "admin">("browse");
+  const [activeTab, setActiveTab] = useState<"browse" | "guest" | "host" | "chat" | "myinfo" | "admin">("browse");
   const [isAdmin, setIsAdmin] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<House | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -547,6 +548,13 @@ export default function App() {
                 ))}
 
               {/* My Info Page */}
+              {activeTab === "chat" &&
+                (currentUser ? (
+                  <ChatDashboard houses={houses} currentUser={currentUser} onBrowse={() => setActiveTab("browse")} />
+                ) : (
+                  <LoginRequired onOpenAuth={() => setIsAuthModalOpen(true)} />
+                ))}
+
               {activeTab === "myinfo" &&
                 (currentUser ? (
                   <MyInfoDashboard

@@ -1,6 +1,13 @@
 // IMTAM 화면 문구 모음 — 모든 UI 텍스트는 이 파일에서 관리합니다.
 export const T = {
   chat: {
+    dashboardTitle: "대화하기",
+    dashboardEmpty: "아직 주고받은 대화가 없습니다.",
+    browseHouses: "둘러보기",
+    houseUnavailable: "이 집의 정보를 불러올 수 없습니다.",
+    hostLabel: "호스트",
+    guestLabel: "게스트",
+    retry: "다시 시도",
     open: "호스트와 대화하기",
     guestTitlePrefix: "",
     guestTitleSuffix: "님과의 대화",
@@ -77,6 +84,7 @@ export const T = {
     findListingsAndTours: "둘러보기",
     myTourBookings: "예약내역",
     myListingsManagement: "내집관리",
+    chat: "대화하기",
     myInfo: "내정보",
     userMenuAriaLabel: "사용자 메뉴",
     imtamMember: "임탐 회원",

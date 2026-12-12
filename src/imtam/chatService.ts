@@ -123,6 +123,17 @@ export async function fetchHouseConversations(house: House): Promise<HouseConver
   return data.map(conversationFromRow);
 }
 
+export async function fetchMyHouseConversations(userId: string): Promise<HouseConversation[]> {
+  const { data, error } = await supabase
+    .from("house_conversations")
+    .select(CONVERSATION_COLUMNS)
+    .or(`guest_id.eq.${userId},host_id.eq.${userId}`)
+    .order("last_message_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data.map(conversationFromRow);
+}
+
 export async function fetchHouseMessages(
   conversation: HouseConversation,
   userId: string,

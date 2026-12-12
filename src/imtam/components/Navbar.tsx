@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { UserProfile } from '../types';
-import { Compass, Calendar, Briefcase, LogIn, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { Compass, Calendar, Briefcase, LogIn, LogOut, ShieldCheck, UserRound, MessageCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { T } from '../strings';
 
-type TabKey = 'browse' | 'guest' | 'host' | 'myinfo' | 'admin';
+type TabKey = 'browse' | 'guest' | 'host' | 'chat' | 'myinfo' | 'admin';
 
 interface NavbarProps {
   currentTab: TabKey;
@@ -121,6 +122,14 @@ export default function Navbar({
               <Briefcase className="w-3.5 h-3.5" />
               {T.navbar.myListingsManagement}
             </button>
+            <Button
+              variant="ghost"
+              onClick={() => currentUser ? setTab('chat') : onOpenAuth()}
+              className={`h-auto gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold ${currentTab === 'chat' ? 'bg-background text-filter shadow-xs' : 'text-muted-foreground'}`}
+            >
+              <MessageCircle className="size-3.5" />
+              {T.navbar.chat}
+            </Button>
             <button
               onClick={() => {
                 if (!currentUser) {
@@ -270,6 +279,14 @@ export default function Navbar({
             </div>
             <span>{T.navbar.mobileListingsShort}</span>
           </button>
+          <Button
+            variant="ghost"
+            onClick={() => currentUser ? setTab('chat') : onOpenAuth()}
+            className={`h-auto flex-col gap-0.5 px-2 py-1 text-[10px] font-bold ${currentTab === 'chat' ? 'text-filter' : 'text-muted-foreground'}`}
+          >
+            <MessageCircle className="size-4" />
+            <span>{T.navbar.chat}</span>
+          </Button>
           <button
             onClick={() => {
               if (!currentUser) {

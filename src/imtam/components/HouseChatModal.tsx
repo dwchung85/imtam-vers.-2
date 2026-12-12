@@ -26,6 +26,7 @@ interface HouseChatModalProps {
   currentUser: Pick<UserProfile, "id" | "name">;
   open: boolean;
   onClose: () => void;
+  initialConversationId?: string;
 }
 
 function formatMessageTime(value: string): string {
@@ -39,7 +40,7 @@ function formatMessageTime(value: string): string {
   });
 }
 
-export default function HouseChatModal({ house, currentUser, open, onClose }: HouseChatModalProps) {
+export default function HouseChatModal({ house, currentUser, open, onClose, initialConversationId }: HouseChatModalProps) {
   const isHost = currentUser.id === house.hostId;
   const [conversation, setConversation] = useState<HouseConversation | null>(null);
   const [conversations, setConversations] = useState<HouseConversation[]>([]);
@@ -66,7 +67,7 @@ export default function HouseChatModal({ house, currentUser, open, onClose }: Ho
           const rows = await fetchHouseConversations(house);
           if (!alive) return;
           setConversations(rows);
-          setConversation(rows[0] ?? null);
+          setConversation(rows.find((row) => row.id === initialConversationId) ?? rows[0] ?? null);
         } else {
           const row = await ensureHouseConversation(house, currentUser);
           if (!alive) return;
@@ -85,7 +86,7 @@ export default function HouseChatModal({ house, currentUser, open, onClose }: Ho
     return () => {
       alive = false;
     };
-  }, [open, house, currentUser, isHost]);
+  }, [open, house, currentUser, isHost, initialConversationId]);
 
   useEffect(() => {
     if (!open || !conversation) return;
