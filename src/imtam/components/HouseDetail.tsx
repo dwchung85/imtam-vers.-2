@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { fetchFavoriteIds, setFavorite } from "../favorites";
 import { House, Booking, SlotLoad, UserProfile } from "../types";
 import LocationPickerMap from "./LocationPickerMap";
-import TourCostHelp from "./TourCostHelp";
 import HouseChatModal from "./HouseChatModal";
 import {
   X,
@@ -566,44 +565,19 @@ export default function HouseDetail({
                       </p>
                     </div>
 
-                    {/* Cost Split block */}
-                    <div className="space-y-2 pt-3.5 border-t border-neutral-200 text-xs text-neutral-600">
-                      <div className="flex justify-between font-bold text-neutral-900 text-sm">
-                        <div className="flex items-center gap-1">
-                          <span>{T.houseDetail.tourCostLabel}</span>
-                          <TourCostHelp align="start" side="bottom" />
-                        </div>
-                        <span className="text-neutral-900 font-black text-base">
-                          ₩{totalPrice.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-
                     {bookingError && (
                       <div className="rounded-[10px] bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-600">
                         {bookingError}
                       </div>
                     )}
 
-                    {/* Actions */}
-                    <button
-                      type="submit"
-                      disabled={bookingDisabled}
-                      className="min-h-11 w-full bg-[#008000] cursor-pointer text-white text-sm font-bold py-3.5 px-2 rounded-[10px] border border-[#008000] hover:bg-[#007000] transition-colors text-center block disabled:bg-neutral-200 disabled:text-neutral-400 disabled:border-neutral-200 disabled:cursor-not-allowed"
-                    >
-                      {submitting
-                        ? T.houseDetail.submittingLabel
-                        : isSlotFull
-                          ? T.houseDetail.slotFullButtonLabel
-                          : T.houseDetail.submitButtonLabel}
-                    </button>
                   </form>
                 </div>
               </div>
             </div>
 
-            {/* Mobile booking bar */}
-            <div className="md:hidden shrink-0 border-t border-neutral-200 bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {/* Persistent booking bar */}
+            <div className="shrink-0 border-t border-neutral-200 bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
               {bookingError && (
                 <p className="mb-2 text-[11px] font-bold text-rose-600" role="alert">
                   {bookingError}
