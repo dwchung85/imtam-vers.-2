@@ -586,7 +586,6 @@ export default function HouseDetail({
                     )}
 
                     {/* Actions */}
-                    <div className="grid grid-cols-2 gap-2">
                     <button
                       type="submit"
                       disabled={bookingDisabled}
@@ -598,14 +597,6 @@ export default function HouseDetail({
                           ? T.houseDetail.slotFullButtonLabel
                           : T.houseDetail.submitButtonLabel}
                     </button>
-                    <button
-                      type="button"
-                      onClick={openInquiry}
-                      className="min-h-11 cursor-pointer rounded-[10px] border border-filter bg-white px-2 text-sm font-bold text-filter transition-colors hover:bg-filter hover:text-white"
-                    >
-                      {T.chat.inquire}
-                    </button>
-                    </div>
                   </form>
                 </div>
               </div>
