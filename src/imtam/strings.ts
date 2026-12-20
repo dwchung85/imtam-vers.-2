@@ -9,6 +9,7 @@ export const T = {
     guestLabel: "게스트",
     retry: "다시 시도",
     open: "호스트와 대화하기",
+    inquire: "문의 하기",
     guestTitlePrefix: "",
     guestTitleSuffix: "님과의 대화",
     hostTitle: "게스트 문의",

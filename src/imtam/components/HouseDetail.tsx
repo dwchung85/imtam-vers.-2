@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Heart,
   Clock,
-  MessageCircle,
   Coffee,
   Sparkles,
   ChevronLeft,
@@ -118,6 +117,14 @@ export default function HouseDetail({
   const availableDateSet = new Set(resolvedDates);
 
   const isOwnListing = house.hostId === currentUserId;
+
+  const openInquiry = () => {
+    if (!currentUser) {
+      onRequireLogin?.();
+      return;
+    }
+    setChatOpen(true);
+  };
 
   const requestBookingConfirmation = () => {
     setBookingError(null);
@@ -342,21 +349,6 @@ export default function HouseDetail({
                           {T.houseDetail.verifiedPartnerPrefix}
                           {house.hostName}
                         </h4>
-                        <button
-                          type="button"
-                          aria-label={T.chat.open}
-                          title={T.chat.open}
-                          onClick={() => {
-                            if (!currentUser) {
-                              onRequireLogin?.();
-                              return;
-                            }
-                            setChatOpen(true);
-                          }}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border border-[#008000] bg-white text-[#008000] transition-colors hover:bg-[#008000] hover:text-white cursor-pointer"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                       {/* Review info */}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-1 text-sm text-neutral-600">
@@ -594,10 +586,11 @@ export default function HouseDetail({
                     )}
 
                     {/* Actions */}
+                    <div className="grid grid-cols-2 gap-2">
                     <button
                       type="submit"
                       disabled={bookingDisabled}
-                      className="w-full bg-[#008000] cursor-pointer text-white text-sm font-bold py-3.5 px-4 rounded-[10px] border border-[#008000] hover:bg-[#007000] transition-colors text-center block disabled:bg-neutral-200 disabled:text-neutral-400 disabled:border-neutral-200 disabled:cursor-not-allowed"
+                      className="min-h-11 w-full bg-[#008000] cursor-pointer text-white text-sm font-bold py-3.5 px-2 rounded-[10px] border border-[#008000] hover:bg-[#007000] transition-colors text-center block disabled:bg-neutral-200 disabled:text-neutral-400 disabled:border-neutral-200 disabled:cursor-not-allowed"
                     >
                       {submitting
                         ? T.houseDetail.submittingLabel
@@ -605,6 +598,14 @@ export default function HouseDetail({
                           ? T.houseDetail.slotFullButtonLabel
                           : T.houseDetail.submitButtonLabel}
                     </button>
+                    <button
+                      type="button"
+                      onClick={openInquiry}
+                      className="min-h-11 cursor-pointer rounded-[10px] border border-filter bg-white px-2 text-sm font-bold text-filter transition-colors hover:bg-filter hover:text-white"
+                    >
+                      {T.chat.inquire}
+                    </button>
+                    </div>
                   </form>
                 </div>
               </div>
@@ -617,7 +618,7 @@ export default function HouseDetail({
                   {bookingError}
                 </p>
               )}
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold text-neutral-500">
                     {T.houseDetail.tourCostLabel}
@@ -630,13 +631,20 @@ export default function HouseDetail({
                   type="button"
                   onClick={requestBookingConfirmation}
                   disabled={bookingDisabled}
-                  className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-[#008000] bg-[#008000] px-4 text-sm font-bold text-white transition-colors hover:bg-[#007000] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-200 disabled:text-neutral-400"
+                  className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-[#008000] bg-[#008000] px-3 text-sm font-bold text-white transition-colors hover:bg-[#007000] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-200 disabled:text-neutral-400"
                 >
                   {submitting
                     ? T.houseDetail.submittingLabel
                     : isSlotFull
                       ? T.houseDetail.slotFullButtonLabel
                       : T.houseDetail.mobileSubmitButtonLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={openInquiry}
+                  className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-filter bg-white px-3 text-sm font-bold text-filter transition-colors hover:bg-filter hover:text-white"
+                >
+                  {T.chat.inquire}
                 </button>
               </div>
             </div>
