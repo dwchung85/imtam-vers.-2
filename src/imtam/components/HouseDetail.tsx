@@ -620,6 +620,13 @@ export default function HouseDetail({
                 </div>
                 <button
                   type="button"
+                  onClick={openInquiry}
+                  className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-filter bg-white px-3 text-sm font-bold text-filter transition-colors hover:bg-filter hover:text-white"
+                >
+                  {T.chat.inquire}
+                </button>
+                <button
+                  type="button"
                   onClick={requestBookingConfirmation}
                   disabled={bookingDisabled}
                   className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-[#008000] bg-[#008000] px-3 text-sm font-bold text-white transition-colors hover:bg-[#007000] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-200 disabled:text-neutral-400"
@@ -629,13 +636,6 @@ export default function HouseDetail({
                     : isSlotFull
                       ? T.houseDetail.slotFullButtonLabel
                       : T.houseDetail.mobileSubmitButtonLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={openInquiry}
-                  className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] border border-filter bg-white px-3 text-sm font-bold text-filter transition-colors hover:bg-filter hover:text-white"
-                >
-                  {T.chat.inquire}
                 </button>
               </div>
             </div>
