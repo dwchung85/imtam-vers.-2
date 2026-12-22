@@ -26,6 +26,7 @@ import {
 import { Info, Compass, LogIn, X } from "lucide-react";
 import BrowseFilters from "./components/BrowseFilters";
 import HousesMap from "./components/HousesMap";
+import HomeIntro from "./components/HomeIntro";
 import { T } from "./strings";
 import { payTourFromWallet } from "./tossCheckout";
 import PaymentCloseButton from "./components/PaymentCloseButton";
@@ -301,10 +302,27 @@ export default function App() {
     window.localStorage.setItem("imtam_browse_view", v);
   };
 
-  const filteredHouses = houses.filter((house) => {
-    // 관리자 승인이 완료된 매물만 둘러보기에 노출
-    if ((house.approvalStatus ?? "pending") !== "approved") return false;
+  const approvedHouses = houses.filter((house) => (house.approvalStatus ?? "pending") === "approved");
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || minRooms || minBathrooms || minArea || visitDateFrom || visitDateTo,
+  );
+  const resetBrowseFilters = () => {
+    setSearchQuery("");
+    setMinRooms(0);
+    setMinBathrooms(0);
+    setMinArea(0);
+    setVisitDateFrom("");
+    setVisitDateTo("");
+  };
+  const handleHostAction = () => {
+    if (currentUser) {
+      setActiveTab("host");
+    } else {
+      setIsAuthModalOpen(true);
+    }
+  };
 
+  const filteredHouses = approvedHouses.filter((house) => {
     // Search query match
     const lowercaseQuery = searchQuery.trim().toLowerCase();
     const searchMatch =
@@ -428,6 +446,7 @@ export default function App() {
         <>
               {activeTab === "browse" && (
                 <div className="space-y-6 md:space-y-8 animate-fadeIn">
+                  <HomeIntro isLoggedIn={Boolean(currentUser)} onHostAction={handleHostAction} />
                   <BrowseFilters
                     filters={{ searchQuery, minRooms, minBathrooms, minArea, visitDateFrom, visitDateTo }}
                     onChange={(filters) => {
@@ -498,9 +517,39 @@ export default function App() {
                       </div>
                     </div>
                   ) : filteredHouses.length === 0 ? (
-                    <div className="text-center py-20 bg-white border border-neutral-250 rounded-3xl p-6">
-                      <Info className="w-12 h-12 text-blue-500/30 mx-auto mb-3" />
-                      <h3 className="font-bold text-neutral-800 text-lg">{T.app.noMatchingHouses}</h3>
+                    <div className="rounded-[10px] border border-neutral-200 bg-white px-5 py-12 text-center">
+                      <Info className="mx-auto mb-3 size-10 text-[#008000]" aria-hidden="true" />
+                      {approvedHouses.length === 0 ? (
+                        <div className="mx-auto max-w-md space-y-4">
+                          <div className="space-y-2">
+                            <h3 className="text-lg font-bold text-neutral-900">{T.app.noApprovedHousesTitle}</h3>
+                            <p className="text-xs leading-5 text-neutral-500">{T.app.noApprovedHousesDescription}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleHostAction}
+                            className="min-h-11 cursor-pointer rounded-[10px] border border-[#008000] bg-white px-5 text-xs font-bold text-[#008000] transition-colors hover:bg-[#008000] hover:text-white"
+                          >
+                            {T.app.registerFirstHouse}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <h3 className="text-lg font-bold text-neutral-900">{T.app.noMatchingHouses}</h3>
+                            <p className="text-xs text-neutral-500">{T.app.adjustFilters}</p>
+                          </div>
+                          {hasActiveFilters && (
+                            <button
+                              type="button"
+                              onClick={resetBrowseFilters}
+                              className="min-h-11 cursor-pointer rounded-[10px] border border-[#008000] bg-white px-5 text-xs font-bold text-[#008000] transition-colors hover:bg-[#008000] hover:text-white"
+                            >
+                              {T.app.filtersReset}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div>
