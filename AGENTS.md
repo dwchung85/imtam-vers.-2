@@ -15,9 +15,15 @@ Use ChatDashboard to list the signed-in user's existing house conversations and 
 
 Profile photos are resized and square-cropped in the browser before updating `profiles.avatar`; this follows the existing database-backed image pattern and keeps uploads small without adding file storage infrastructure.
 
-Toss Payments money flows (checkout confirm, refund on cancel/reject, completion settlement) run only in server functions in `src/lib/payments.functions.ts`; a database trigger blocks browser code from changing booking payment state, so amounts and refunds can't be tampered with client-side.
+Toss Payments money flows (checkout confirm at booking, refund on cancel/reject/report, completion settlement) run only in server functions in `src/lib/payments.functions.ts` with the write helpers in `src/lib/tourSettlement.server.ts`; a database trigger blocks browser code from changing booking payment, arrival and completion state, so amounts, refunds and evidence can't be tampered with client-side.
+
+Tour progress rules (arrival day, complete/report eligibility, auto-complete deadline, refund route, report outcome) are pure functions in `src/lib/tourFlow.ts` and the fee split in `src/lib/settlement.ts`, shared by server code, screens and the workflow so one tested rule decides each case.
+
+Auto-completion of unconfirmed tours runs as the App Workflow in `src/lib/workflows/auto-complete-tours` on an hourly schedule, not as a database cron job, because Lovable runs and secures workflows without a public endpoint.
+
+Completion records the host share as `payments.payout_status = 'pending'` only and never credits a wallet or sends money; real payouts wait for a payout provider contract.
 
 Dismiss Toss checkout through the SDK payment.destroy() API and server-side unpaid-order cleanup; render the app close control in a manual top-layer popover so it remains accessible above provider frames without editing their DOM.
-- Prepaid wallet balances change only through the service-role `wallet_apply` SQL function (atomic, no negative balance, idempotent per type+ref), called from server functions; browsers can only read their own wallet.
+- The prepaid wallet is being phased out: no top-ups or wallet payments; existing balances still change only through the service-role `wallet_apply` SQL function (refund of legacy wallet-paid tours, refund-on-request), and browsers can only read their own wallet.
 
 - Maps rendering obtains the owner-confirmed public, HTTP-referrer-restricted browser key from GOOGLE_API_KEY through getMapsBrowserConfig at runtime, avoiding stale embedded/connector-synced keys; authenticated geocoding keeps the managed server connection because browser keys cannot authorize server requests. Never expose gateway or server credentials through this public configuration function.

@@ -5,6 +5,7 @@ import { fetchFavoriteIds, setFavorite } from "../favorites";
 import { supabase } from "@/integrations/supabase/client";
 import { T } from "../strings";
 import WalletCard from "./WalletCard";
+import { getHostSettlements } from "@/lib/payments.functions";
 import { House, Booking, UserProfile } from "../types";
 
 // 한국 주요 은행 목록 (은행명 드롭다운용)
@@ -99,6 +100,20 @@ export default function MyInfoDashboard({
     .filter((b) => b.status === "confirmed" || b.status === "completed")
     .reduce((sum, b) => sum + b.totalPrice, 0);
 
+  // 집주인 정산 대기·보류 금액 (실제 송금 전 기록)
+  const [payouts, setPayouts] = useState({ pending: 0, onHold: 0 });
+  useEffect(() => {
+    let active = true;
+    getHostSettlements()
+      .then((rows) => {
+        if (!active) return;
+        const sum = (status: string) =>
+          rows.filter((r) => r.payoutStatus === status).reduce((total, r) => total + r.hostAmount, 0);
+        setPayouts({ pending: sum("pending"), onHold: rows.filter((r) => r.payoutStatus === "on_hold").length });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [currentUser.id, bookings.length]);
   const confirmedCount = receivedBookings.filter((b) => b.status === "confirmed").length;
   const completedCount = receivedBookings.filter((b) => b.status === "completed").length;
 
@@ -211,6 +226,18 @@ export default function MyInfoDashboard({
             <span className="text-[11px] font-semibold text-neutral-500 block">{T.host.completedCountPrefix}</span>
             <span className="text-lg font-bold text-neutral-900">{completedCount}{T.host.completedCountSuffix}</span>
           </div>
+          {(payouts.pending > 0 || payouts.onHold > 0) && (
+            <>
+              <div>
+                <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.pendingPayoutLabel}</span>
+                <span className="text-lg font-bold text-[#008000]">₩{payouts.pending.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.onHoldPayoutLabel}</span>
+                <span className="text-lg font-bold text-neutral-900">{payouts.onHold}{T.host.completedCountSuffix}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

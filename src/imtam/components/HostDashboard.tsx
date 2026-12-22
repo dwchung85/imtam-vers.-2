@@ -1,7 +1,9 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeAddress } from "@/lib/geocode.functions";
+import { getHostSettlements } from "@/lib/payments.functions";
 import LocationPickerMap from "./LocationPickerMap";
+import TourArrival from "./TourArrival";
 import { T } from "../strings";
 import { registrationError } from "../uxRules";
 import { House, Booking } from "../types";
@@ -27,7 +29,8 @@ interface HostDashboardProps {
   bookings: Booking[];
   currentUserId: string;
   onAddHouse: (newHouse: Omit<House, "id" | "hostId" | "hostName" | "hostAvatar" | "rating" | "reviewsCount">) => void;
-  onUpdateBookingStatus: (bookingId: string, status: "confirmed" | "cancelled" | "completed") => void;
+  onUpdateBookingStatus: (bookingId: string, status: "confirmed" | "cancelled") => void;
+  onArrive: (bookingId: string) => Promise<void>;
   onSelectHouse: (house: House) => void;
 }
 
@@ -37,8 +40,21 @@ export default function HostDashboard({
   currentUserId,
   onAddHouse,
   onUpdateBookingStatus,
+  onArrive,
   onSelectHouse,
 }: HostDashboardProps) {
+  // 정산 대기·보류 금액 (서버에서 내 집 예약분만 받는다)
+  const [settlements, setSettlements] = useState<Record<string, { payoutStatus: string; hostAmount: number }>>({});
+  const settlementSig = bookings.map((b) => `${b.id}:${b.status}`).join("|");
+  useEffect(() => {
+    let active = true;
+    getHostSettlements()
+      .then((rows) => {
+        if (active) setSettlements(Object.fromEntries(rows.map((r) => [r.bookingId, r])));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [settlementSig]);
 
   // Filter objects owned by the current host
   const hostHouses = houses.filter((h) => h.hostId === currentUserId);
@@ -1053,24 +1069,16 @@ export default function HostDashboard({
                     </div>
                   )}
 
-                  {/* Confirmed → Complete tour guide */}
-                  {bk.status === "confirmed" && (
-                    <div className="border-t border-neutral-150 pt-2">
-                      <button
-                        onClick={() => {
-                          if (
-                            confirm(
-                              T.host.completeGuideConfirm,
-                            )
-                          ) {
-                            onUpdateBookingStatus(bk.id, "completed");
-                          }
-                        }}
-                        className="w-full py-1.5 px-2 bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white font-bold rounded-[10px] cursor-pointer transition-all text-xs"
-                      >
-                        {T.host.completeGuideButton}
-                      </button>
-                    </div>
+                  {/* 수락된 예약: 방문일 도착 확인 (완료는 방문자가 누른다) */}
+                  {bk.status === "confirmed" && bk.paymentStatus === "paid" && (
+                    <TourArrival booking={bk} role="host" onArrive={onArrive} />
+                  )}
+                  {settlements[bk.id] && settlements[bk.id]?.payoutStatus !== "paid" && (
+                    <p className="border-t border-neutral-150 pt-2 text-xs font-bold text-neutral-700">
+                      {settlements[bk.id]?.payoutStatus === "on_hold"
+                        ? T.tour.payoutOnHold
+                        : `${T.tour.payoutPending} ₩${(settlements[bk.id]?.hostAmount ?? 0).toLocaleString()}`}
+                    </p>
                   )}
                 </div>
               ))}

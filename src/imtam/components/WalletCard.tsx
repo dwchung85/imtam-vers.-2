@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { Wallet } from "lucide-react";
 import { getWallet, requestWithdrawal } from "@/lib/wallet.functions";
-import { startTopupCheckout } from "../tossCheckout";
-import type { PaymentClose } from "../dismissiblePayment";
-import PaymentCloseButton from "./PaymentCloseButton";
+import { T } from "../strings";
 
-const TOPUP_PRESETS = [10000, 30000, 50000, 100000];
 const TX_LABEL: Record<string, string> = {
   topup: "충전",
   tour_payment: "투어 결제",
   tour_refund: "투어 환불",
-  tour_earning: "투어 정산 (80%)",
+  tour_earning: "투어 정산",
   withdrawal: "출금·환급",
   withdrawal_return: "출금 실패 반환",
 };
@@ -19,23 +16,12 @@ type WalletData = Awaited<ReturnType<typeof getWallet>>;
 
 export default function WalletCard() {
   const [data, setData] = useState<WalletData | null>(null);
-  const [units, setUnits] = useState(1); // 만원 단위
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [close, setClose] = useState<PaymentClose | null>(null);
 
   const load = () => getWallet().then(setData).catch(() => {});
   useEffect(() => { load(); }, []);
-
-  const topup = async () => {
-    setBusy(true);
-    setMsg("");
-    const err = await startTopupCheckout(units * 10000, (c) => setClose(() => c));
-    setClose(null);
-    if (err) setMsg(err);
-    setBusy(false);
-  };
 
   const withdraw = async () => {
     const amount = Number(withdrawAmount.replace(/[^0-9]/g, ""));
@@ -54,72 +40,41 @@ export default function WalletCard() {
     setBusy(false);
   };
 
+  // 임탐머니는 종료됨: 잔액이나 내역이 남은 사용자에게만 보여 준다.
+  if (!data || (data.balance <= 0 && data.transactions.length === 0 && data.withdrawals.length === 0)) return null;
+
   return (
     <div className="bg-white rounded-[10px] border border-neutral-200 p-5 md:p-6 space-y-5">
       <div>
         <h4 className="font-bold text-neutral-900 text-sm md:text-base flex items-center gap-2">
           <Wallet className="w-4 h-4 text-[#008000]" />
-          <span>임탐머니</span>
+          <span>{T.wallet.title}</span>
         </h4>
         <div className="mt-2 text-2xl md:text-3xl font-black text-neutral-900">
           ₩{(data?.balance ?? 0).toLocaleString()}
         </div>
       </div>
 
-      <div className="space-y-2">
-        <span className="text-[11px] font-semibold text-neutral-500 block">충전하기 (1만원 단위)</span>
-        <div className="flex flex-wrap gap-2">
-          {TOPUP_PRESETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setUnits(v / 10000)}
-              className={`px-3 h-9 rounded-[10px] border text-sm font-bold ${units * 10000 === v ? "border-[#008000] text-[#008000]" : "border-neutral-200 text-neutral-700"}`}
-            >
-              {v / 10000}만원
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={units}
-            onChange={(e) => setUnits(Math.max(1, Math.min(100, Math.floor(Number(e.target.value) || 1))))}
-            className="w-24 h-9 px-3 rounded-[10px] border border-neutral-200 text-sm font-bold text-right"
-            aria-label="충전 금액(만원)"
-          />
-          <span className="text-sm text-neutral-600">만원</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={topup}
-            className="ml-auto h-9 px-4 shrink-0 whitespace-nowrap rounded-[10px] bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-sm font-bold disabled:opacity-50"
-          >
-            ₩{(units * 10000).toLocaleString()} 충전
-          </button>
-        </div>
-      </div>
+      <p className="text-xs leading-relaxed text-neutral-600">{T.wallet.notice}</p>
 
       <div className="space-y-2">
-        <span className="text-[11px] font-semibold text-neutral-500 block">출금·환급 (등록된 계좌로)</span>
+        <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.refundLabel}</span>
         <div className="flex items-center gap-2">
           <input
             inputMode="numeric"
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
             placeholder="금액"
-            className="flex-1 h-9 px-3 rounded-[10px] border border-neutral-200 text-sm font-bold text-right"
+            className="min-w-0 flex-1 h-11 px-3 rounded-[10px] border border-neutral-200 text-sm font-bold text-right"
             aria-label="출금 금액"
           />
           <button
             type="button"
             disabled={busy}
             onClick={withdraw}
-            className="h-9 px-4 shrink-0 whitespace-nowrap rounded-[10px] border border-[#008000] text-[#008000] text-sm font-bold disabled:opacity-50"
+            className="h-11 px-4 shrink-0 whitespace-nowrap rounded-[10px] border border-[#008000] text-[#008000] text-sm font-bold disabled:opacity-50"
           >
-            출금 신청
+            {T.wallet.refundButton}
           </button>
         </div>
       </div>
@@ -145,7 +100,6 @@ export default function WalletCard() {
         </div>
       )}
 
-      {close && <PaymentCloseButton close={close} />}
     </div>
   );
 }

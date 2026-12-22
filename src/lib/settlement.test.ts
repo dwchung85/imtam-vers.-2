@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import { computeSettlement, computeTourAmount } from "./settlement";
 
 describe("tour settlement", () => {
-  it("pays the host 80% and keeps 20% for IMTAM", () => {
-    expect(computeSettlement(30000)).toEqual({ hostAmount: 24000, platformAmount: 6000 });
+  it("records 70% for the host and keeps 30% for IMTAM", () => {
+    expect(computeSettlement(30000)).toEqual({ hostAmount: 21000, platformAmount: 9000 });
   });
 
-  it("never splits more than the collected amount", () => {
-    const { hostAmount, platformAmount } = computeSettlement(30001);
-    expect(hostAmount + platformAmount).toBe(30001);
+  it("rounds the host share down to the won and gives the remainder to IMTAM", () => {
+    expect(computeSettlement(30001)).toEqual({ hostAmount: 21000, platformAmount: 9001 });
+    expect(computeSettlement(9999)).toEqual({ hostAmount: 6999, platformAmount: 3000 });
+  });
+
+  it("never splits more or less than the collected amount", () => {
+    for (const amount of [1, 7, 333, 10001, 29999, 30001, 123457, 999999]) {
+      const { hostAmount, platformAmount } = computeSettlement(amount);
+      expect(hostAmount + platformAmount).toBe(amount);
+    }
   });
 
   it("charges 100% of tour cost per visitor up front", () => {

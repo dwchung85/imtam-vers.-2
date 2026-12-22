@@ -10,7 +10,7 @@
 - [x] Record host 80% / IMTAM 20% settlement as "pending payout" when a paid tour is completed.
 - [x] Automatically refund 100% when a paid tour is cancelled or rejected; refunded or settled funds cannot be processed again.
 - [ ] Complete a full test bank-transfer payment in the Toss sandbox window and confirm it shows as paid in 예약 내역. Needs the user to click through the Toss test window.
-- [ ] Actually send the 80% to hosts automatically. Blocked until IMTAM signs Toss 지급대행 (payout) contract and hosts are verified as sellers.
+- [ ] Actually send the host share to hosts automatically. Blocked until IMTAM signs Toss 지급대행 (payout) contract and hosts are verified as sellers.
 - [ ] Switch to live Toss keys before real payments.
 
 - [x] 내집관리·내정보·관리자 탭에 둘러보기 디자인 표준(10px 라운드, #008000, flat) 적용
@@ -21,3 +21,9 @@
 - [x] A: 지도 내 위치·영역 검색·지역 개수 UI 및 모바일/PC 검증
 - [x] B: 집 등록 4단계·입력 유지·필수 검사·요약 및 모바일/PC 검증
 - [x] C: 승인 배지·안전 안내 UI 및 빌드 검증
+
+- [x] 결제 구조 변경: 예약 시 바로 결제, 집주인/임탐 정산 비율 변경(정산 대기 기록만), 임탐머니 충전·결제 중단
+- [x] 방문일 "도착했어요", 방문자 "완료", 48시간 자동 완료, "신고"와 관리자 환불/정산 처리
+- [ ] 자동 완료는 게시된 앱에서만 정기 실행됨. 게시는 사용자가 결정.
+- [ ] 임탐머니 2단계 정리(잔액이 모두 0이 된 뒤 화면·표 제거). 사용자 별도 승인 필요.
+- [ ] 방문 임박 취소 규정. 사용자가 규칙을 정해야 함.

@@ -44,6 +44,11 @@ export interface Booking {
   createdAt: string;
   paymentStatus?: 'unpaid' | 'paid' | 'failed' | 'refunded' | 'not_required';
   rating?: number; // 1-5 별점 (게스트가 임장 완료 후 작성한 평점)
+  guestArrivedAt?: string; // 방문자가 "도착했어요"를 누른 시각
+  hostArrivedAt?: string; // 집주인이 "도착했어요"를 누른 시각
+  completedAt?: string;
+  autoCompleted?: boolean; // 48시간 뒤 자동 완료된 경우 true
+  reportStatus?: 'open' | 'refunded' | 'settled'; // 방문자 본인에게만 채워지는 신고 상태
 }
 
 export interface UserProfile {

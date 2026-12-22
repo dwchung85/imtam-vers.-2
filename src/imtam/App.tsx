@@ -29,10 +29,12 @@ import HousesMap from "./components/HousesMap";
 import HomeIntro from "./components/HomeIntro";
 import { inMapArea, type MapArea } from "./uxRules";
 import { T } from "./strings";
-import { payTourFromWallet } from "./tossCheckout";
+import { startTourCheckout } from "./tossCheckout";
 import PaymentCloseButton from "./components/PaymentCloseButton";
 import type { PaymentClose } from "./dismissiblePayment";
-import { cancelTourBooking, completeTourBooking } from "@/lib/payments.functions";
+import { cancelTourBooking, completeTourBooking, markTourArrival, reportTourBooking } from "@/lib/payments.functions";
+import type { ReportReason } from "@/lib/tourFlow";
+import AdminReports from "./components/AdminReports";
 
 export default function App() {
   const [closePayment, setClosePayment] = useState<PaymentClose | null>(null);
@@ -188,17 +190,17 @@ export default function App() {
       return T.app.loginRequiredError;
     }
     try {
-      // 선불 잔액에서 투어 비용 결제 (100% IMTAM 보관)
-      const err = await payTourFromWallet({
-        houseId: bookingData.houseId,
-        visitDate: bookingData.visitDate,
-        visitTimeSlot: bookingData.visitTimeSlot,
-        totalVisitors: bookingData.totalVisitors,
-      });
-      if (!err) {
-        fetchBookings().then(setBookings).catch(() => {});
-        alert("잔액에서 투어 비용이 결제되어 예약 신청이 완료되었습니다.");
-      }
+      // 예약 신청과 동시에 결제창을 연다 (결제액 100% IMTAM 보관). 성공하면 결제 완료 화면으로 이동한다.
+      const err = await startTourCheckout(
+        {
+          houseId: bookingData.houseId,
+          visitDate: bookingData.visitDate,
+          visitTimeSlot: bookingData.visitTimeSlot,
+          totalVisitors: bookingData.totalVisitors,
+        },
+        (close) => setClosePayment(() => close),
+      );
+      setClosePayment(null);
       return err;
     } catch (error) {
       console.error("DB error booking house:", error);
@@ -229,7 +231,7 @@ export default function App() {
   };
 
   // 3. Confirm / Cancel / Complete Booking Incoming (Host Action)
-  const handleUpdateBookingStatus = async (bookingId: string, status: "confirmed" | "cancelled" | "completed") => {
+  const handleUpdateBookingStatus = async (bookingId: string, status: "confirmed" | "cancelled") => {
     try {
       if (status === "cancelled") {
         const r = await cancelTourBooking({ data: { bookingId } });
@@ -240,9 +242,6 @@ export default function App() {
               : b,
           ),
         );
-      } else if (status === "completed") {
-        await completeTourBooking({ data: { bookingId } });
-        setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status } : b)));
       } else {
         await updateBookingStatusDb(bookingId, status);
         setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status } : b)));
@@ -264,10 +263,47 @@ export default function App() {
             : b,
         ),
       );
-      if (r.refunded) alert("예약이 취소되고 투어 비용 전액이 환불되었습니다.");
+      if (r.refunded) alert(T.tour.refundDone);
     } catch (error) {
       console.error("DB error cancelling booking:", error);
       alert(error instanceof Error ? error.message : T.app.bookingErrorGeneric);
+    }
+  };
+
+  // 4-1. "도착했어요" (방문자·집주인 각각, 방문일 당일)
+  const handleArrive = async (bookingId: string) => {
+    try {
+      const r = await markTourArrival({ data: { bookingId } });
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === bookingId
+            ? { ...b, ...(r.role === "guest" ? { guestArrivedAt: r.arrivedAt } : { hostArrivedAt: r.arrivedAt }) }
+            : b,
+        ),
+      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : T.app.bookingErrorGeneric);
+    }
+  };
+
+  // 4-2. 방문자가 투어 "완료" → 집주인 몫 정산 대기 기록
+  const handleCompleteTour = async (bookingId: string) => {
+    try {
+      await completeTourBooking({ data: { bookingId } });
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status: "completed" as const } : b)));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : T.app.bookingErrorGeneric);
+    }
+  };
+
+  // 4-3. 방문자가 완료 대신 "신고" → 정산 중지. 실패 시 사유 문구 반환
+  const handleReportTour = async (bookingId: string, reason: ReportReason, description: string): Promise<string | null> => {
+    try {
+      await reportTourBooking({ data: { bookingId, reason, description } });
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, reportStatus: "open" as const } : b)));
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : T.app.bookingErrorGeneric;
     }
   };
 
@@ -584,6 +620,9 @@ export default function App() {
                     bookings={bookingsView}
                     currentUserId={currentUser.id}
                     onCancelBooking={handleCancelBooking}
+                    onArrive={handleArrive}
+                    onComplete={handleCompleteTour}
+                    onReport={handleReportTour}
                     onSubmitReview={handleSubmitReview}
                   />
                 ) : (
@@ -599,6 +638,7 @@ export default function App() {
                     currentUserId={currentUser.id}
                     onAddHouse={handleAddHouseListing}
                     onUpdateBookingStatus={handleUpdateBookingStatus}
+                    onArrive={handleArrive}
                     onSelectHouse={openHouse}
                   />
                 ) : (
@@ -631,7 +671,10 @@ export default function App() {
                 (!currentUser ? (
                   <LoginRequired onOpenAuth={() => setIsAuthModalOpen(true)} />
                 ) : isAdmin ? (
-                  <AdminDashboard houses={adminHouses} onReviewHouse={handleReviewHouse} />
+                  <div className="space-y-6">
+                    <AdminReports />
+                    <AdminDashboard houses={adminHouses} onReviewHouse={handleReviewHouse} />
+                  </div>
                 ) : (
                   <div className="text-center py-20 bg-white border border-neutral-200 rounded-3xl p-6 max-w-md mx-auto space-y-3">
                     <h3 className="text-lg font-bold text-neutral-800">{T.admin.noAccessTitle}</h3>

@@ -14,11 +14,63 @@ export type Database = {
   }
   public: {
     Tables: {
+      booking_reports: {
+        Row: {
+          admin_note: string
+          booking_id: string
+          created_at: string
+          description: string
+          id: string
+          reason: string
+          reporter_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          booking_id: string
+          created_at?: string
+          description?: string
+          id?: string
+          reason: string
+          reporter_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          admin_note?: string
+          booking_id?: string
+          created_at?: string
+          description?: string
+          id?: string
+          reason?: string
+          reporter_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_reports_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
+          auto_completed: boolean
+          completed_at: string | null
           created_at: string
+          guest_arrived_at: string | null
           guest_id: string
           guest_name: string
+          host_arrived_at: string | null
           house_id: string
           house_image: string
           house_price_per_visit: number
@@ -35,9 +87,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_completed?: boolean
+          completed_at?: string | null
           created_at?: string
+          guest_arrived_at?: string | null
           guest_id: string
           guest_name?: string
+          host_arrived_at?: string | null
           house_id: string
           house_image?: string
           house_price_per_visit?: number
@@ -53,9 +109,13 @@ export type Database = {
           visit_time_slot?: string
         }
         Update: {
+          auto_completed?: boolean
+          completed_at?: string | null
           created_at?: string
+          guest_arrived_at?: string | null
           guest_id?: string
           guest_name?: string
+          host_arrived_at?: string | null
           house_id?: string
           house_image?: string
           house_price_per_visit?: number

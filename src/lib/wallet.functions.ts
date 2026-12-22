@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isValidTopupAmount, isValidWithdrawAmount } from "./wallet";
+import { isValidWithdrawAmount } from "./wallet";
 
 const TOSS_API = "https://api.tosspayments.com/v1";
 
@@ -35,32 +35,7 @@ export const getWallet = createServerFn({ method: "POST" })
     return { balance: w?.balance ?? 0, transactions: tx ?? [], withdrawals: wd ?? [] };
   });
 
-// 충전 주문 생성 → 브라우저에서 토스 계좌이체 결제창
-export const createTopup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: { amount: number }) => {
-    const amount = Number(input?.amount);
-    if (!isValidTopupAmount(amount)) throw new Error("충전 금액은 1만원 단위, 최대 100만원까지 입력해 주세요.");
-    return { amount };
-  })
-  .handler(async ({ data, context }) => {
-    const clientKey = process.env["TOSS_CLIENT_KEY"];
-    if (!clientKey || !process.env["TOSS_SECRET_KEY"]) throw new Error("결제 설정이 완료되지 않았습니다.");
-    const db = await admin();
-    const orderId = `TOPUP-${crypto.randomUUID()}`;
-    const { error } = await db.from("wallet_topups").insert({ user_id: context.userId, order_id: orderId, amount: data.amount });
-    if (error) throw new Error("충전 주문 생성에 실패했습니다.");
-    const { data: profile } = await context.supabase.from("profiles").select("name").eq("id", context.userId).maybeSingle();
-    return {
-      orderId,
-      amount: data.amount,
-      orderName: `IMTAM 임탐머니 충전 ${data.amount.toLocaleString()}원`,
-      customerKey: context.userId,
-      customerName: profile?.name ?? undefined,
-      clientKey,
-    };
-  });
-
+// 임탐머니 충전은 종료되었다. 아래 승인 처리는 이미 열려 있던 충전 결제창의 마무리를 위해서만 남긴다.
 export const confirmTopup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { paymentKey: string; orderId: string; amount: number }) => {
@@ -102,16 +77,6 @@ export const confirmTopup = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("잔액 반영에 실패했습니다. 고객센터로 문의해 주세요.");
     return { amount: t.amount, balance: balance as number };
-  });
-
-export const failTopup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: { orderId: string }) => input)
-  .handler(async ({ data, context }) => {
-    const db = await admin();
-    await db.from("wallet_topups").update({ status: "failed" })
-      .eq("order_id", data.orderId).eq("user_id", context.userId).eq("status", "ready");
-    return { ok: true };
   });
 
 // 잔액 환급·출금 신청: 즉시 잔액 차감 후 등록 계좌로 송금 처리

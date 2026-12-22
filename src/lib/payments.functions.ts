@@ -1,36 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { computeSettlement, computeTourAmount } from "./settlement";
-
-const TOSS_API = "https://api.tosspayments.com/v1";
-
-function tossAuthHeader(): string {
-  const key = process.env["TOSS_SECRET_KEY"];
-  if (!key) throw new Error("결제 설정이 완료되지 않았습니다. (시크릿 키 없음)");
-  return `Basic ${btoa(`${key}:`)}`;
-}
-
-async function tossPost(path: string, body: unknown, idempotencyKey?: string) {
-  const headers: Record<string, string> = {
-    Authorization: tossAuthHeader(),
-    "Content-Type": "application/json",
-  };
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const res = await fetch(`${TOSS_API}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-  const text = await res.text();
-  let json: Record<string, unknown> = {};
-  try {
-    json = JSON.parse(text);
-  } catch {
-    /* non-JSON body */
-  }
-  if (!res.ok) {
-    console.error(`Toss request failed [${res.status}]: ${text}`);
-    const msg = typeof json.message === "string" ? json.message : text;
-    throw new Error(`토스페이먼츠 처리 실패: ${msg}`);
-  }
-  return json;
-}
+import { computeTourAmount } from "./settlement";
+import { REPORT_REASONS, canCompleteOrReport, canMarkArrival, reportOutcome } from "./tourFlow";
+import { refundBooking, settleBooking, tossPost } from "./tourSettlement.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -109,61 +82,6 @@ export const createTourPayment = createServerFn({ method: "POST" })
     };
   });
 
-// 1-b) 선불 잔액으로 즉시 결제
-export const payTourWithWallet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: { houseId: string; visitDate: string; visitTimeSlot: string; totalVisitors: number }) => {
-      if (!input?.houseId || !input.visitDate || !input.visitTimeSlot) throw new Error("예약 정보가 올바르지 않습니다.");
-      const n = Number(input.totalVisitors);
-      if (!Number.isInteger(n) || n < 1 || n > 20) throw new Error("방문자 수가 올바르지 않습니다.");
-      return { ...input, totalVisitors: n };
-    },
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: house } = await supabase
-      .from("houses")
-      .select("id, title, image_url, price_per_visit, host_id")
-      .eq("id", data.houseId)
-      .maybeSingle();
-    if (!house) throw new Error("매물을 찾을 수 없습니다.");
-    const amount = computeTourAmount(house.price_per_visit, data.totalVisitors);
-    const db = await admin();
-    const { data: w } = await db.from("wallets").select("balance").eq("user_id", userId).maybeSingle();
-    const balance = w?.balance ?? 0;
-    if (balance < amount) {
-      throw new Error(`잔액이 부족합니다. (잔액 ₩${balance.toLocaleString()} / 필요 ₩${amount.toLocaleString()}) 내정보에서 충전해 주세요.`);
-    }
-    const { data: profile } = await supabase.from("profiles").select("name").eq("id", userId).maybeSingle();
-    const { data: booking, error: bErr } = await supabase
-      .from("bookings")
-      .insert({
-        house_id: house.id, house_title: house.title, house_image: house.image_url,
-        house_price_per_visit: house.price_per_visit, guest_id: userId, guest_name: profile?.name ?? "",
-        visit_date: data.visitDate, visit_time_slot: data.visitTimeSlot,
-        total_visitors: data.totalVisitors, total_price: amount, status: "pending",
-      })
-      .select("id")
-      .single();
-    if (bErr || !booking) throw new Error(bErr?.message || "예약 생성에 실패했습니다.");
-
-    const { error: aErr } = await db.rpc("wallet_apply", {
-      _user_id: userId, _delta: -amount, _type: "tour_payment", _booking_id: booking.id, _ref: booking.id,
-    });
-    if (aErr) {
-      await db.from("bookings").update({ status: "cancelled", payment_status: "failed" }).eq("id", booking.id);
-      throw new Error("잔액이 부족합니다. 내정보에서 충전해 주세요.");
-    }
-    const now = new Date().toISOString();
-    await db.from("payments").insert({
-      booking_id: booking.id, guest_id: userId, host_id: house.host_id,
-      order_id: `WALLET-${booking.id}`, amount, method: "WALLET", status: "paid", approved_at: now,
-    });
-    await db.from("bookings").update({ payment_status: "paid" }).eq("id", booking.id);
-    return { bookingId: booking.id, amount, balance: balance - amount };
-  });
-
 // 2) 결제창 인증 후 최종 승인 (IMTAM 계좌로 100% 입금)
 export const confirmTourPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -221,109 +139,229 @@ export const failTourPayment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-async function loadBookingForCaller(
-  context: { supabase: any; userId: string },
-  bookingId: string,
-) {
+type CallerContext = { supabase: any; userId: string };
+
+async function loadBookingForCaller(context: CallerContext, bookingId: string) {
   // RLS: 게스트 본인 또는 해당 매물 호스트만 조회 가능
   const { data: booking } = await context.supabase
     .from("bookings")
-    .select("id, guest_id, house_id, status, payment_status")
+    .select("id, guest_id, house_id, status, payment_status, visit_date, visit_time_slot, guest_arrived_at, host_arrived_at")
     .eq("id", bookingId)
     .maybeSingle();
   if (!booking) throw new Error("예약을 찾을 수 없습니다.");
   const { data: house } = await context.supabase.from("houses").select("host_id").eq("id", booking.house_id).maybeSingle();
   const isHost = house?.host_id === context.userId;
   const isGuest = booking.guest_id === context.userId;
-  return { booking, isHost, isGuest };
+  const state = {
+    status: booking.status as string,
+    paymentStatus: booking.payment_status as string,
+    visitDate: booking.visit_date as string,
+    visitTimeSlot: booking.visit_time_slot as string,
+  };
+  return { booking, isHost, isGuest, state };
 }
 
-// 4) 취소·거절 → 결제된 경우 100% 자동 환불
+async function hasOpenReport(bookingId: string): Promise<boolean> {
+  const db = await admin();
+  const { data } = await db.from("booking_reports").select("id").eq("booking_id", bookingId).eq("status", "open").maybeSingle();
+  return Boolean(data);
+}
+
+async function requireAdmin(context: CallerContext) {
+  const { data, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (error || data !== true) throw new Error("관리자만 처리할 수 있습니다.");
+}
+
+const bookingIdInput = (input: unknown) => z.object({ bookingId: z.string().uuid() }).parse(input);
+
+// 4) 취소·거절 → 결제된 경우 결제 수단으로 100% 자동 환불
 export const cancelTourBooking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { bookingId: string }) => {
-    if (!input?.bookingId) throw new Error("예약 정보가 없습니다.");
-    return input;
-  })
+  .inputValidator(bookingIdInput)
   .handler(async ({ data, context }) => {
     const { booking, isHost, isGuest } = await loadBookingForCaller(context, data.bookingId);
     if (!isHost && !isGuest) throw new Error("권한이 없습니다.");
     if (booking.status === "cancelled") return { ok: true, refunded: false };
     if (booking.status === "completed") throw new Error("완료된 투어는 취소할 수 없습니다.");
-
-    const db = await admin();
-    const { data: pay } = await db.from("payments").select("*").eq("booking_id", booking.id).maybeSingle();
-    let refunded = false;
-    const now = new Date().toISOString();
-
-    if (pay && pay.status === "paid" && pay.method === "WALLET") {
-      const reason = isHost ? "호스트 예약 거절" : "게스트 예약 취소";
-      await db.rpc("wallet_apply", {
-        _user_id: pay.guest_id, _delta: pay.amount, _type: "tour_refund", _booking_id: booking.id, _ref: booking.id,
-      });
-      await db
-        .from("payments")
-        .update({ status: "refunded", refunded_at: now, cancel_reason: reason, updated_at: now })
-        .eq("id", pay.id);
-      refunded = true;
-    } else if (pay && pay.status === "paid" && pay.payment_key) {
-      const reason = isHost ? "호스트 예약 거절" : "게스트 예약 취소";
-      await tossPost(`/payments/${encodeURIComponent(pay.payment_key)}/cancel`, { cancelReason: reason }, `cancel-${pay.id}`);
-      await db
-        .from("payments")
-        .update({ status: "refunded", refunded_at: now, cancel_reason: reason, updated_at: now })
-        .eq("id", pay.id);
-      refunded = true;
-    } else if (pay && pay.status === "ready") {
-      await db.from("payments").update({ status: "failed", updated_at: now }).eq("id", pay.id);
-    }
-
-    const paymentStatus = refunded ? "refunded" : booking.payment_status === "paid" ? "paid" : booking.payment_status;
-    await db.from("bookings").update({ status: "cancelled", payment_status: paymentStatus }).eq("id", booking.id);
+    if (await hasOpenReport(booking.id)) throw new Error("신고가 접수된 예약은 관리자 확인 후 처리됩니다.");
+    const { refunded } = await refundBooking(booking, isHost ? "호스트 예약 거절" : "게스트 예약 취소");
     return { ok: true, refunded };
   });
 
-// 5) 투어 완료 → 호스트 80% / IMTAM 20% 정산 대기 등록
+// 5) 방문일에 방문자·집주인이 각각 "도착했어요" (분쟁 근거용, 한 번만 기록)
+export const markTourArrival = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(bookingIdInput)
+  .handler(async ({ data, context }) => {
+    const { booking, isHost, isGuest, state } = await loadBookingForCaller(context, data.bookingId);
+    if (!isHost && !isGuest) throw new Error("권한이 없습니다.");
+    if (!canMarkArrival(state, new Date())) throw new Error("도착 확인은 수락된 예약의 방문일 당일에만 할 수 있습니다.");
+    const column = isGuest ? "guest_arrived_at" : "host_arrived_at";
+    if (booking[column]) return { ok: true, role: isGuest ? "guest" : "host", arrivedAt: booking[column] as string };
+    const arrivedAt = new Date().toISOString();
+    const db = await admin();
+    const { data: rows, error } = await db
+      .from("bookings")
+      .update(isGuest ? { guest_arrived_at: arrivedAt } : { host_arrived_at: arrivedAt })
+      .eq("id", booking.id)
+      .is(column, null)
+      .select("id");
+    if (error || !rows || rows.length === 0) throw new Error("도착 확인을 저장하지 못했습니다. 다시 시도해 주세요.");
+    return { ok: true, role: isGuest ? ("guest" as const) : ("host" as const), arrivedAt };
+  });
+
+// 6) 방문자가 "완료" → 집주인 몫을 정산 대기로 기록 (실제 송금 없음)
 export const completeTourBooking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { bookingId: string }) => {
-    if (!input?.bookingId) throw new Error("예약 정보가 없습니다.");
-    return input;
-  })
+  .inputValidator(bookingIdInput)
   .handler(async ({ data, context }) => {
-    const { booking, isHost } = await loadBookingForCaller(context, data.bookingId);
-    if (!isHost) throw new Error("호스트만 투어 완료 처리할 수 있습니다.");
-    if (booking.status !== "confirmed") throw new Error("확정된 투어만 완료 처리할 수 있습니다.");
-
-    const db = await admin();
-    const now = new Date().toISOString();
-    const { data: pay } = await db.from("payments").select("*").eq("booking_id", booking.id).maybeSingle();
-    if (pay && pay.status === "paid" && pay.payout_status === "none") {
-      const { hostAmount, platformAmount } = computeSettlement(pay.amount);
-      // 호스트 80%는 호스트 선불 잔액으로 즉시 적립 → 호스트가 출금 신청
-      const { error: eErr } = await db.rpc("wallet_apply", {
-        _user_id: pay.host_id, _delta: hostAmount, _type: "tour_earning", _booking_id: booking.id, _ref: booking.id,
-      });
-      if (!eErr) {
-        await db.from("payments").update({
-          host_payout_amount: hostAmount, platform_fee_amount: platformAmount,
-          payout_status: "paid", payout_requested_at: now, updated_at: now,
-        }).eq("id", pay.id);
-        await db.from("bookings").update({ status: "completed" }).eq("id", booking.id);
-        return { ok: true };
-      }
-      // 실제 호스트 송금은 토스 지급대행 계약 후 활성화. 지금은 정산 대기로 기록.
-      await db
-        .from("payments")
-        .update({
-          host_payout_amount: hostAmount,
-          platform_fee_amount: platformAmount,
-          payout_status: "pending",
-          payout_requested_at: now,
-          updated_at: now,
-        })
-        .eq("id", pay.id);
+    const { booking, isGuest, state } = await loadBookingForCaller(context, data.bookingId);
+    if (!isGuest) throw new Error("방문자만 투어를 완료할 수 있습니다.");
+    if (!canCompleteOrReport(state, new Date(), await hasOpenReport(booking.id))) {
+      throw new Error("수락된 예약의 방문일 이후에만 완료할 수 있습니다.");
     }
-    await db.from("bookings").update({ status: "completed" }).eq("id", booking.id);
+    const r = await settleBooking(booking.id, { auto: false });
+    if (!r.completed) throw new Error("이미 처리된 예약입니다.");
     return { ok: true };
+  });
+
+// 7) 방문자가 완료 대신 "신고" → 정산을 멈추고 관리자 확인을 기다린다
+export const reportTourBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        bookingId: z.string().uuid(),
+        reason: z.enum(REPORT_REASONS),
+        description: z.string().trim().min(1, "신고 내용을 입력해 주세요.").max(1000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { booking, isGuest, state } = await loadBookingForCaller(context, data.bookingId);
+    if (!isGuest) throw new Error("방문자만 신고할 수 있습니다.");
+    const db = await admin();
+    const { data: existing } = await db.from("booking_reports").select("id").eq("booking_id", booking.id).maybeSingle();
+    if (existing) throw new Error("이미 신고가 접수된 예약입니다.");
+    if (!canCompleteOrReport(state, new Date(), false)) throw new Error("수락된 예약의 방문일 이후에만 신고할 수 있습니다.");
+
+    const { data: report, error } = await db
+      .from("booking_reports")
+      .insert({ booking_id: booking.id, reporter_id: context.userId, reason: data.reason, description: data.description })
+      .select("id")
+      .single();
+    if (error || !report) throw new Error("신고를 접수하지 못했습니다. 다시 시도해 주세요.");
+
+    if (booking.payment_status === "paid") {
+      const { data: held, error: hErr } = await db
+        .from("payments")
+        .update({ payout_status: "on_hold", updated_at: new Date().toISOString() })
+        .eq("booking_id", booking.id)
+        .eq("status", "paid")
+        .eq("payout_status", "none")
+        .select("id");
+      if (hErr || !held || held.length === 0) {
+        await db.from("booking_reports").delete().eq("id", report.id);
+        throw new Error("이미 완료 처리된 예약이라 신고할 수 없습니다.");
+      }
+    }
+    return { ok: true };
+  });
+
+// 8) 관리자: 신고 목록
+export const listTourReports = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const db = await admin();
+    const { data: reports, error } = await db
+      .from("booking_reports")
+      .select("id, booking_id, reason, description, status, admin_note, created_at, resolved_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("신고 목록을 불러오지 못했습니다.");
+    const ids = (reports ?? []).map((r) => r.booking_id);
+    if (ids.length === 0) return [];
+    const { data: bookings } = await db
+      .from("bookings")
+      .select("id, house_title, guest_name, visit_date, visit_time_slot, total_price, guest_arrived_at, host_arrived_at")
+      .in("id", ids);
+    const byId = new Map((bookings ?? []).map((b) => [b.id, b]));
+    return (reports ?? []).map((r) => {
+      const b = byId.get(r.booking_id);
+      return {
+        id: r.id,
+        bookingId: r.booking_id,
+        reason: r.reason,
+        description: r.description,
+        status: r.status,
+        adminNote: r.admin_note,
+        createdAt: r.created_at,
+        resolvedAt: r.resolved_at,
+        houseTitle: b?.house_title ?? "",
+        guestName: b?.guest_name ?? "",
+        visitDate: b?.visit_date ?? "",
+        visitTimeSlot: b?.visit_time_slot ?? "",
+        totalPrice: b?.total_price ?? 0,
+        guestArrivedAt: b?.guest_arrived_at ?? null,
+        hostArrivedAt: b?.host_arrived_at ?? null,
+      };
+    });
+  });
+
+// 9) 관리자: 신고를 전액 환불 또는 정산 진행 중 하나로 처리
+export const resolveTourReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ reportId: z.string().uuid(), decision: z.enum(["refund", "settle"]), note: z.string().trim().max(500).default("") })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const db = await admin();
+    const outcome = reportOutcome(data.decision);
+    // 먼저 신고를 선점해 두 번 처리되지 않게 한다
+    const { data: claimed, error } = await db
+      .from("booking_reports")
+      .update({ status: outcome.reportStatus, admin_note: data.note, resolved_by: context.userId, resolved_at: new Date().toISOString() })
+      .eq("id", data.reportId)
+      .eq("status", "open")
+      .select("booking_id");
+    const bookingId = claimed?.[0]?.booking_id;
+    if (error || !bookingId) throw new Error("이미 처리되었거나 찾을 수 없는 신고입니다.");
+    try {
+      if (data.decision === "refund") {
+        const { data: booking } = await db.from("bookings").select("id, payment_status").eq("id", bookingId).maybeSingle();
+        if (!booking) throw new Error("예약을 찾을 수 없습니다.");
+        await refundBooking(booking, "신고 확인 후 환불");
+      } else {
+        const r = await settleBooking(bookingId, { auto: false, fromReport: true });
+        if (!r.completed) throw new Error("정산할 수 없는 결제 상태입니다.");
+      }
+    } catch (e) {
+      await db
+        .from("booking_reports")
+        .update({ status: "open", admin_note: "", resolved_by: null, resolved_at: null })
+        .eq("id", data.reportId);
+      throw e;
+    }
+    return { ok: true, status: outcome.reportStatus };
+  });
+
+// 10) 집주인: 내 집 예약의 정산 대기·보류 금액
+export const getHostSettlements = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("payments")
+      .select("booking_id, payout_status, host_payout_amount")
+      .eq("host_id", context.userId)
+      .in("payout_status", ["pending", "on_hold", "paid"]);
+    if (error) throw new Error("정산 내역을 불러오지 못했습니다.");
+    return (data ?? []).map((p) => ({
+      bookingId: p.booking_id,
+      payoutStatus: p.payout_status,
+      hostAmount: p.host_payout_amount ?? 0,
+    }));
   });

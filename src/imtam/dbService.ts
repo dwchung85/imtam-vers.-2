@@ -51,6 +51,10 @@ type BookingRow = {
   rating: number | null;
   created_at: string;
   payment_status?: string | null;
+  guest_arrived_at?: string | null;
+  host_arrived_at?: string | null;
+  completed_at?: string | null;
+  auto_completed?: boolean | null;
 };
 
 function houseFromRow(r: HouseRow): House {
@@ -102,6 +106,10 @@ function bookingFromRow(r: BookingRow): Booking {
     paymentStatus: (r.payment_status ?? 'not_required') as Booking['paymentStatus'],
     rating: r.rating ?? undefined,
     createdAt: (r.created_at ?? '').split('T')[0],
+    guestArrivedAt: r.guest_arrived_at ?? undefined,
+    hostArrivedAt: r.host_arrived_at ?? undefined,
+    completedAt: r.completed_at ?? undefined,
+    autoCompleted: r.auto_completed ?? false,
   };
 }
 
@@ -213,13 +221,16 @@ export async function fetchBookings(): Promise<Booking[]> {
   const { data, error } = await supabase
     .from('bookings')
     // 사진 사본(house_image)은 받지 않고 화면에서 집 목록의 대표 사진을 쓴다.
-    .select('id, house_id, house_title, house_price_per_visit, guest_id, guest_name, visit_date, visit_time_slot, total_visitors, total_price, status, rating, created_at, payment_status')
+    .select('id, house_id, house_title, house_price_per_visit, guest_id, guest_name, visit_date, visit_time_slot, total_visitors, total_price, status, rating, created_at, payment_status, guest_arrived_at, host_arrived_at, completed_at, auto_completed')
     .order('created_at', { ascending: false });
   if (error) {
     console.error('fetchBookings error', error);
     return [];
   }
-  return (data as unknown as BookingRow[]).map(bookingFromRow);
+  // 신고 상태는 신고한 본인(과 관리자)에게만 보인다.
+  const { data: reports } = await supabase.from('booking_reports').select('booking_id, status');
+  const reportByBooking = new Map((reports ?? []).map((r) => [r.booking_id, r.status as Booking['reportStatus']]));
+  return (data as unknown as BookingRow[]).map((r) => ({ ...bookingFromRow(r), reportStatus: reportByBooking.get(r.id) }));
 }
 
 // 특정 매물의 날짜·시간대별 예약 인원 집계 (남은 자리 계산용)

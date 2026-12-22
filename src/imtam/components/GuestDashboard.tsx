@@ -3,24 +3,50 @@ import { Booking } from '../types';
 import { Calendar, CheckCircle, Clock, AlertCircle, Star, Award } from 'lucide-react';
 import { T } from '../strings';
 import TourCostHelp from './TourCostHelp';
+import TourArrival from './TourArrival';
+import { REPORT_REASONS, canCompleteOrReport, type ReportReason } from '@/lib/tourFlow';
 
 interface GuestDashboardProps {
   bookings: Booking[];
   currentUserId: string;
   onCancelBooking: (bookingId: string) => void;
+  onArrive: (bookingId: string) => Promise<void>;
+  onComplete: (bookingId: string) => Promise<void>;
+  onReport: (bookingId: string, reason: ReportReason, description: string) => Promise<string | null>;
   onSubmitReview: (bookingId: string, rating: number) => void;
 }
 
-export default function GuestDashboard({ bookings, currentUserId, onCancelBooking, onSubmitReview }: GuestDashboardProps) {
+export default function GuestDashboard({ bookings, currentUserId, onCancelBooking, onArrive, onComplete, onReport, onSubmitReview }: GuestDashboardProps) {
   // Filter bookings belonging to current user
   const guestBookings = bookings.filter(
     (b) => b.guestId === currentUserId && b.paymentStatus !== 'unpaid' && b.paymentStatus !== 'failed',
   );
   const [draftRatings, setDraftRatings] = useState<Record<string, number>>({});
   const [hoverRatings, setHoverRatings] = useState<Record<string, number>>({});
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState<ReportReason>(REPORT_REASONS[0]);
+  const [reportText, setReportText] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+
+  const submitReport = async (bookingId: string) => {
+    if (!reportText.trim()) return setReportError(T.tour.descriptionRequired);
+    setBusyId(bookingId);
+    const err = await onReport(bookingId, reportReason, reportText.trim());
+    setBusyId(null);
+    if (err) return setReportError(err);
+    setReportingId(null);
+    setReportText('');
+    setReportError('');
+    setNotice(T.tour.reportSubmitted);
+  };
 
   return (
     <div className="space-y-6 animate-fadeIn pb-10">
+      {notice && (
+        <p role="status" className="rounded-[10px] border border-[#008000] bg-white p-3 text-sm font-bold text-[#008000]">{notice}</p>
+      )}
 
       {guestBookings.length === 0 ? (
         <div className="text-center py-16 bg-white border border-neutral-200 rounded-3xl flex flex-col items-center justify-center p-6">
@@ -42,6 +68,17 @@ export default function GuestDashboard({ bookings, currentUserId, onCancelBookin
             const hover = hoverRatings[booking.id] ?? 0;
             const display = hover || draft || booking.rating || 0;
             const alreadyReviewed = typeof booking.rating === 'number';
+            const reportOpen = booking.reportStatus === 'open';
+            const canFinish = canCompleteOrReport(
+              {
+                status: booking.status,
+                paymentStatus: booking.paymentStatus ?? '',
+                visitDate: booking.visitDate,
+                visitTimeSlot: booking.visitTimeSlot,
+              },
+              new Date(),
+              reportOpen,
+            );
 
             return (
               <div
@@ -121,6 +158,100 @@ export default function GuestDashboard({ bookings, currentUserId, onCancelBookin
                     )}
                   </div>
 
+                  {/* 도착 확인 · 완료 · 신고 */}
+                  {isConfirmed && booking.paymentStatus === 'paid' && (
+                    <TourArrival booking={booking} role="guest" onArrive={onArrive} />
+                  )}
+                  {booking.reportStatus && (
+                    <p className="rounded-[10px] border border-neutral-200 bg-neutral-50 p-3 text-xs font-bold text-neutral-700">
+                      {booking.reportStatus === 'open'
+                        ? T.tour.reportOpen
+                        : booking.reportStatus === 'refunded'
+                          ? T.tour.reportRefunded
+                          : T.tour.reportSettled}
+                    </p>
+                  )}
+                  {isCompleted && booking.autoCompleted && (
+                    <p className="text-xs font-semibold text-neutral-500">{T.tour.autoCompleted}</p>
+                  )}
+                  {canFinish && reportingId !== booking.id && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === booking.id}
+                          onClick={() => { setReportingId(booking.id); setReportError(''); }}
+                          className="min-h-11 cursor-pointer rounded-[10px] border border-neutral-300 bg-white px-3 text-sm font-bold text-neutral-700 transition-colors hover:border-neutral-500 disabled:opacity-50"
+                        >
+                          {T.tour.report}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === booking.id}
+                          onClick={async () => {
+                            if (!confirm(T.tour.completeConfirm)) return;
+                            setBusyId(booking.id);
+                            await onComplete(booking.id);
+                            setBusyId(null);
+                          }}
+                          className="min-h-11 cursor-pointer rounded-[10px] border border-[#008000] bg-[#008000] px-3 text-sm font-bold text-white transition-colors hover:bg-[#007000] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {T.tour.complete}
+                        </button>
+                      </div>
+                      <p className="text-xs text-neutral-500">{T.tour.autoCompleteNote}</p>
+                    </div>
+                  )}
+                  {canFinish && reportingId === booking.id && (
+                    <form
+                      className="space-y-2.5 rounded-[10px] border border-neutral-200 p-3"
+                      onSubmit={(e) => { e.preventDefault(); submitReport(booking.id); }}
+                    >
+                      <h5 className="text-sm font-bold text-neutral-900">{T.tour.reportTitle}</h5>
+                      <p className="text-xs text-neutral-500">{T.tour.reportGuide}</p>
+                      <label className="block space-y-1 text-xs font-bold text-neutral-700">
+                        <span>{T.tour.reasonLabel}</span>
+                        <select
+                          value={reportReason}
+                          onChange={(e) => setReportReason(e.target.value as ReportReason)}
+                          className="h-11 w-full rounded-[10px] border border-neutral-200 bg-white px-3 text-sm font-semibold focus:border-[#008000] focus:outline-hidden"
+                        >
+                          {REPORT_REASONS.map((r) => (
+                            <option key={r} value={r}>{T.tour.reasons[r]}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block space-y-1 text-xs font-bold text-neutral-700">
+                        <span>{T.tour.descriptionLabel}</span>
+                        <textarea
+                          value={reportText}
+                          onChange={(e) => setReportText(e.target.value)}
+                          placeholder={T.tour.descriptionPlaceholder}
+                          rows={3}
+                          maxLength={1000}
+                          className="w-full rounded-[10px] border border-neutral-200 bg-white p-3 text-sm font-semibold focus:border-[#008000] focus:outline-hidden"
+                        />
+                      </label>
+                      {reportError && <p role="alert" className="text-xs font-bold text-red-600">{reportError}</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReportingId(null)}
+                          className="min-h-11 cursor-pointer rounded-[10px] border border-neutral-300 bg-white px-3 text-sm font-bold text-neutral-700"
+                        >
+                          {T.tour.closeReport}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={busyId === booking.id}
+                          className="min-h-11 cursor-pointer rounded-[10px] border border-[#008000] bg-white px-3 text-sm font-bold text-[#008000] transition-colors hover:bg-[#008000] hover:text-white disabled:opacity-50"
+                        >
+                          {T.tour.submitReport}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
                   {/* Star rating block for completed tours */}
                   {isCompleted && (
                     <div className="border-t border-neutral-100 pt-3.5">
@@ -188,7 +319,7 @@ export default function GuestDashboard({ bookings, currentUserId, onCancelBookin
                 </div>
 
                 {/* Cancel button */}
-                {!isCancelled && !isCompleted && (
+                {!isCancelled && !isCompleted && !reportOpen && (
                   <div className="mt-4 pt-3.5 border-t border-neutral-100 flex justify-end">
                     <button
                       onClick={() => {
