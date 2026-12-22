@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LocateFixed, MapPin, Search, X } from "lucide-react";
 import { House } from "../types";
 import { loadMapsApi } from "./LocationPickerMap";
 import { T } from "../strings";
@@ -43,6 +45,7 @@ const HousesMap: React.FC<Props> = ({ houses, selectedId, onSelect, className, a
   const [visibleCount, setVisibleCount] = useState(0);
   const [locationHint, setLocationHint] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [locationControl, setLocationControl] = useState<HTMLDivElement | null>(null);
   const readArea = (): MapArea | null => {
     const bounds = mapRef.current?.getBounds();
     if (!bounds) return null;
@@ -69,8 +72,16 @@ const HousesMap: React.FC<Props> = ({ houses, selectedId, onSelect, className, a
           streetViewControl: false,
           fullscreenControl: false,
           gestureHandling: "greedy",
-          zoomControlOptions: { position: g.ControlPosition.LEFT_BOTTOM },
+          cameraControl: false,
+          zoomControl: true,
+          zoomControlOptions: { position: g.ControlPosition.RIGHT_BOTTOM },
         });
+        // Use the Maps control stack so its native zoom buttons sit above ours.
+        const control = document.createElement("div");
+        control.className = "mr-3 mb-36 md:mb-3";
+        (control as HTMLDivElement & { index: number }).index = 1;
+        mapRef.current.controls[g.ControlPosition.RIGHT_BOTTOM].push(control);
+        setLocationControl(control);
         mapRef.current.addListener("click", () => onSelectRef.current(null));
         const map = mapRef.current;
         map.addListener("dragstart", () => { suppressMove.current = false; setMoved(true); });
@@ -82,7 +93,10 @@ const HousesMap: React.FC<Props> = ({ houses, selectedId, onSelect, className, a
     return () => {
       cancelled = true;
       const g = (window as any).google?.maps;
-      if (mapRef.current) g?.event.clearInstanceListeners(mapRef.current);
+      if (mapRef.current) {
+        g?.event.clearInstanceListeners(mapRef.current);
+        mapRef.current.controls[g.ControlPosition.RIGHT_BOTTOM].clear();
+      }
       markersRef.current.forEach(m => m.setMap(null));
     };
   }, []);
@@ -155,18 +169,24 @@ const HousesMap: React.FC<Props> = ({ houses, selectedId, onSelect, className, a
       setMoved(true);
     }, () => { setLocating(false); setLocationHint(true); }, { timeout: 10000, maximumAge: 60000 });
   };
-  const buttonClass = "min-h-11 rounded-[10px] border border-[#008000] bg-white px-3 text-xs font-bold text-[#008000] cursor-pointer disabled:opacity-50";
+  const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008000]";
+  const buttonClass = `inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-4 text-xs font-bold text-[#008000] cursor-pointer disabled:opacity-50 ${focusClass}`;
   return (
     <div className={`relative bg-neutral-100 ${className ?? ""}`}>
       <div ref={elRef} className="absolute inset-0" />
       <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-max max-w-[calc(100%-24px)]">
-        {moved && <button type="button" className={buttonClass} onClick={() => { const bounds = readArea(); if (bounds) { onSelectRef.current(null); onAreaChange(bounds); setMoved(false); } }}>{T.map.searchArea}</button>}
-        {area && <button type="button" className={buttonClass} onClick={() => { onAreaChange(null); setMoved(false); }}>{T.map.clearArea}</button>}
+        {moved && <button type="button" aria-label={T.map.searchArea} className={buttonClass} onClick={() => { const bounds = readArea(); if (bounds) { onSelectRef.current(null); onAreaChange(bounds); setMoved(false); } }}><Search className="size-4 shrink-0" aria-hidden="true" />{T.map.searchArea}</button>}
+        {area && <button type="button" aria-label={T.map.clearArea} className={buttonClass} onClick={() => { onAreaChange(null); setMoved(false); }}>{T.map.clearArea}<X className="size-4 shrink-0" aria-hidden="true" /></button>}
         {area && houses.length === 0 && <p role="status" className="rounded-[10px] bg-white p-3 text-xs text-neutral-600">{T.map.emptyArea}</p>}
         {locationHint && <p role="status" className="rounded-[10px] bg-white p-3 text-xs text-neutral-600">{T.map.locationHint}</p>}
       </div>
-      <span className="absolute bottom-36 left-3 rounded-[10px] border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600" aria-live="polite">{T.map.count(visibleCount)}</span>
-      <button type="button" disabled={!ready || locating} className={`${buttonClass} absolute bottom-36 right-3`} onClick={locate}>{T.map.myLocation}</button>
+      <span className="absolute bottom-36 md:bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-600" aria-live="polite"><MapPin className="size-4 shrink-0 text-[#008000]" aria-hidden="true" />{T.map.count(visibleCount)}</span>
+      {locationControl && createPortal(
+        <button type="button" aria-label={T.map.myLocation} title={T.map.myLocation} aria-busy={locating} disabled={!ready || locating} className={`flex size-11 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#008000] cursor-pointer disabled:cursor-wait disabled:opacity-50 ${focusClass}`} onClick={locate}>
+          <LocateFixed className={`size-5 ${locating ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+        </button>,
+        locationControl,
+      )}
     </div>
   );
 };
