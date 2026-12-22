@@ -121,7 +121,6 @@ export const T = {
     stepVisitReview: "직접 방문·후기",
     costGuide: "방문 비용은 집마다 다르며, 예약 취소나 호스트 거절 시 전액 임탐머니로 환불됩니다.",
     hostAction: "집주인이신가요? 내 집 보여주고 수익 얻기",
-    loggedInGuide: "마음에 드는 집을 고르고 방문일을 예약해 보세요.",
   },
   navbar: {
     findListingsAndTours: "둘러보기",
