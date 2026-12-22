@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { House, Booking, UserProfile } from "./types";
 import Navbar from "./components/Navbar";
 import HouseCard from "./components/HouseCard";
@@ -27,6 +27,7 @@ import { Info, Compass, LogIn, X } from "lucide-react";
 import BrowseFilters from "./components/BrowseFilters";
 import HousesMap from "./components/HousesMap";
 import HomeIntro from "./components/HomeIntro";
+import { inMapArea, type MapArea } from "./uxRules";
 import { T } from "./strings";
 import { payTourFromWallet } from "./tossCheckout";
 import PaymentCloseButton from "./components/PaymentCloseButton";
@@ -291,6 +292,7 @@ export default function App() {
 
   // --- Filtering listings ---
   const [browseView, setBrowseView] = useState<"list" | "map">("list");
+  const [mapArea, setMapArea] = useState<MapArea | null>(null);
   const [mapSelectedId, setMapSelectedId] = useState<string | null>(null);
   useEffect(() => {
     const v = window.localStorage.getItem("imtam_browse_view");
@@ -322,7 +324,8 @@ export default function App() {
     }
   };
 
-  const filteredHouses = approvedHouses.filter((house) => {
+  const filteredHouses = useMemo(() => houses.filter((house) => {
+    if (house.approvalStatus !== "approved") return false;
     // Search query match
     const lowercaseQuery = searchQuery.trim().toLowerCase();
     const searchMatch =
@@ -351,8 +354,8 @@ export default function App() {
         (d) => (!visitDateFrom || d >= visitDateFrom) && (!visitDateTo || d <= visitDateTo),
       );
 
-    return searchMatch && roomsMatch && bathroomsMatch && areaMatch && dateRangeMatch;
-  });
+    return searchMatch && roomsMatch && bathroomsMatch && areaMatch && dateRangeMatch && inMapArea(house, mapArea);
+  }), [houses, searchQuery, minRooms, minBathrooms, minArea, visitDateFrom, visitDateTo, mapArea]);
 
   // --- 알림 배지: 내가 처리해야 할 항목 개수 ---
   // 내정보 알림: 처리 대기(신청됨) 예약 중 아직 확인 안 한 것이 있으면 숫자로 표시
@@ -461,9 +464,11 @@ export default function App() {
                     onViewChange={changeBrowseView}
                   />
 
-                  {browseView === "map" && filteredHouses.length > 0 ? (
+                  {mapArea && browseView === "list" && filteredHouses.length > 0 && <button type="button" onClick={() => setMapArea(null)} className="min-h-11 rounded-[10px] border border-[#008000] bg-white px-3 text-xs text-[#008000]">{T.map.clearArea}</button>}
+                  {browseView === "map" && (filteredHouses.length > 0 || mapArea) ? (
                     <div className="md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
                       <div className="hidden md:block md:h-[calc(100dvh-260px)] md:min-h-[480px] overflow-y-auto pr-1 space-y-4">
+                        {mapArea && filteredHouses.length === 0 && <p className="p-4 text-sm text-neutral-600">{T.map.emptyArea}</p>}
                         {filteredHouses.map((house) => (
                           <div
                             key={house.id}
@@ -481,6 +486,8 @@ export default function App() {
                       <div className="relative">
                         <HousesMap
                           houses={filteredHouses}
+                          area={mapArea}
+                          onAreaChange={setMapArea}
                           selectedId={mapSelectedId}
                           onSelect={(id) => {
                             setMapSelectedId(id);
@@ -519,7 +526,9 @@ export default function App() {
                   ) : filteredHouses.length === 0 ? (
                     <div className="rounded-[10px] border border-neutral-200 bg-white px-5 py-12 text-center">
                       <Info className="mx-auto mb-3 size-10 text-[#008000]" aria-hidden="true" />
-                      {approvedHouses.length === 0 ? (
+                      {mapArea ? (
+                        <div className="space-y-4"><h3 className="text-lg font-bold text-neutral-900">{T.map.emptyArea}</h3><button type="button" onClick={() => setMapArea(null)} className="min-h-11 rounded-[10px] border border-[#008000] bg-white px-4 text-xs text-[#008000]">{T.map.clearArea}</button></div>
+                      ) : approvedHouses.length === 0 ? (
                         <div className="mx-auto max-w-md space-y-4">
                           <div className="space-y-2">
                             <h3 className="text-lg font-bold text-neutral-900">{T.app.noApprovedHousesTitle}</h3>

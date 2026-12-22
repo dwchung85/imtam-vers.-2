@@ -1,5 +1,33 @@
 // IMTAM 화면 문구 모음 — 모든 UI 텍스트는 이 파일에서 관리합니다.
 export const T = {
+  map: {
+    myLocation: "내 위치",
+    locationHint: "위치 권한을 허용하면 내 주변 집을 볼 수 있어요",
+    searchArea: "이 지역에서 검색",
+    clearArea: "지도 영역 필터 해제",
+    emptyArea: "이 지역에는 아직 집이 없어요",
+    count: (count: number) => `이 지역 집 ${count}곳`,
+    loadError: "지도를 불러오지 못했습니다.",
+  },
+  registration: {
+    steps: ["기본 정보", "위치와 방문 가능 일정", "사진과 설명", "확인 후 제출"],
+    progress: (step: number) => `${step} / 4단계`,
+    previous: "이전", next: "다음", summary: "등록 내용 확인",
+    approvalNotice: "관리자 승인 후 노출됩니다",
+    errors: {
+      basic: "집 이름과 투어 비용, 방문자 수, 방·화장실 수, 넓이를 확인해 주세요.",
+      location: "주소 검색으로 집 위치를 선택해 주세요.",
+      dates: "방문 가능 날짜를 하나 이상 추가해 주세요.",
+      times: "방문 가능 시간을 하나 이상 선택해 주세요.",
+      description: "집 설명을 입력해 주세요.",
+      photos: "집 사진을 한 장 이상 추가해 주세요.",
+    },
+  },
+  trust: {
+    approved: "관리자 승인 완료",
+    safetyTitle: "방문 전 안전 안내",
+    safetyBody: "신분을 확인할 수 있는 상태로 방문하세요.\n현장에서 별도 금전 요구가 있으면 거절하세요.\n방문 일정과 주소를 미리 확인하세요.",
+  },
   chat: {
     dashboardTitle: "대화하기",
     dashboardEmpty: "아직 주고받은 대화가 없습니다.",

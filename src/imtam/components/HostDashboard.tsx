@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { geocodeAddress } from "@/lib/geocode.functions";
 import LocationPickerMap from "./LocationPickerMap";
 import { T } from "../strings";
+import { registrationError } from "../uxRules";
 import { House, Booking } from "../types";
 import {
   PlusCircle,
@@ -62,6 +63,19 @@ export default function HostDashboard({
   const [residencyUtilityDoc, setResidencyUtilityDoc] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [registrationStep, setRegistrationStep] = useState(1);
+  const [stepError, setStepError] = useState("");
+  const formTopRef = useRef<HTMLDivElement>(null);
+  const moveToStep = (step: number) => {
+    setRegistrationStep(step);
+    setStepError("");
+    formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const validateStep = (step: number) => {
+    const error = registrationError(step, { title, description, location, pricePerVisit, maxGuests, rooms, bathrooms, area, availableDates, availableTimeSlots, uploadedImages });
+    if (error) setStepError(T.registration.errors[error]);
+    return !error;
+  };
 
   // 카카오(다음) 우편번호 서비스로 도로명 주소 검색
   // 팝업 차단을 피하기 위해 페이지 안 레이어(embed) 방식으로 표시한다.
@@ -396,11 +410,23 @@ export default function HostDashboard({
               <svg className="w-5 h-5 text-[#008000] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
               </svg>
-              <span>{T.host.listingSuccessMessage}</span>
+              <span>{T.registration.approvalNotice}</span>
             </div>
           )}
 
-          <form onSubmit={handleAddHouseSubmit} className="space-y-5">
+          <div ref={formTopRef} className="scroll-mt-24 space-y-2" aria-live="polite">
+            <p className="text-xs font-bold text-[#008000]">{T.registration.progress(registrationStep)} · {T.registration.steps[registrationStep - 1]}</p>
+            <ol className="grid grid-cols-4 gap-2" aria-label={T.registration.summary}>{T.registration.steps.map((label, index) => <li key={label} aria-current={registrationStep === index + 1 ? "step" : undefined} className={`border-t-4 pt-2 text-xs ${registrationStep >= index + 1 ? "border-[#008000] text-[#008000]" : "border-neutral-200 text-neutral-500"}`}>{index + 1}. {label}</li>)}</ol>
+          </div>
+          <form noValidate onSubmit={(event) => {
+            if (registrationStep !== 4) { event.preventDefault(); if (validateStep(registrationStep)) moveToStep(registrationStep + 1); return; }
+            for (const step of [1, 2, 3]) {
+              if (!validateStep(step)) { event.preventDefault(); setRegistrationStep(step); return; }
+            }
+            handleAddHouseSubmit(event);
+            setRegistrationStep(1);
+          }} className="space-y-5 [&_button]:min-h-11 [&_input:not([type=file])]:min-h-11">
+            <fieldset hidden={registrationStep !== 1} disabled={registrationStep !== 1} className="space-y-5">
             {/* Title / Description */}
             <div className="space-y-4">
               <div>
@@ -416,19 +442,7 @@ export default function HostDashboard({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                  {T.host.descriptionLabel}
-                </label>
-                <textarea
-                  placeholder={T.host.descriptionPlaceholder}
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-3 rounded-[10px] bg-neutral-50/50 focus:bg-white transition-all text-neutral-800"
-                  required
-                />
-              </div>
+
             </div>
 
             {/* Pricing & Location & Guests count */}
@@ -457,7 +471,7 @@ export default function HostDashboard({
                     <button
                       type="button"
                       onClick={() => setMaxGuests(Math.max(1, maxGuests - 1))}
-                      className="w-8 h-8 rounded-full border border-neutral-200 bg-white hover:bg-neutral-100 flex items-center justify-center font-bold"
+                      className="w-11 h-11 rounded-[10px] border border-neutral-200 bg-white hover:bg-neutral-100 flex items-center justify-center font-bold"
                     >
                       -
                     </button>
@@ -465,7 +479,7 @@ export default function HostDashboard({
                     <button
                       type="button"
                       onClick={() => setMaxGuests(maxGuests + 1)}
-                      className="w-8 h-8 rounded-full border border-neutral-200 bg-white hover:bg-neutral-100 flex items-center justify-center font-bold"
+                      className="w-11 h-11 rounded-[10px] border border-neutral-200 bg-white hover:bg-neutral-100 flex items-center justify-center font-bold"
                     >
                       +
                     </button>
@@ -473,72 +487,7 @@ export default function HostDashboard({
                 </div>
               </div>
 
-              <div className="relative z-20">
-                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                  {T.host.locationLabel}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder={T.host.locationPlaceholder}
-                    value={location}
-                    readOnly
-                    className="flex-1 text-xs font-bold border border-neutral-200 focus:outline-hidden p-3 rounded-[10px] bg-neutral-100 text-neutral-800 cursor-default"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={openAddressSearch}
-                    className="shrink-0 px-3 text-xs font-bold rounded-[10px] border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white transition-all"
-                  >
-                    {T.host.addressSearchButton}
-                  </button>
-                </div>
 
-                <input
-                  type="text"
-                  placeholder={T.host.locationDetailPlaceholder}
-                  value={locationDetail}
-                  onChange={(e) => setLocationDetail(e.target.value)}
-                  className="mt-2 w-full text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-3 rounded-[10px] bg-neutral-50/50 focus:bg-white transition-all text-neutral-800"
-                  aria-label={T.host.locationDetailLabel}
-                />
-
-                {(isGeocoding || coords) && (
-                  <div className="mt-2 w-full rounded-[10px] overflow-hidden border border-neutral-200 bg-neutral-100">
-                    {coords ? (
-                      <>
-                        <p className="px-3 pt-2 text-[11px] font-bold text-neutral-500">
-                          {T.host.mapGuide}
-                        </p>
-                        <LocationPickerMap
-                          lat={coords.lat}
-                          lng={coords.lng}
-                          onChange={(lat, lng) => setCoords({ lat, lng })}
-                        />
-                      </>
-                    ) : (
-                      <div className="w-full h-[220px] md:h-[260px] flex items-center justify-center text-xs font-bold text-neutral-500">
-                        지도를 불러오는 중...
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {isAddressSearchOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-[10px] bg-white shadow-2xl border border-neutral-200 overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddressSearchOpen(false)}
-                      className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-neutral-100 text-neutral-600 cursor-pointer"
-                      aria-label="주소 검색 닫기"
-                    >
-                      <X size={18} />
-                    </button>
-                    <div ref={addressSearchRef} className="w-full h-[320px] md:h-[400px]" />
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* 매물 내부 구조 상세 스펙 */}
@@ -583,7 +532,219 @@ export default function HostDashboard({
               </div>
             </div>
 
-            {/* Image Upload Dropzone (Max 8 photos, Supports Drag & Drop) */}
+            </fieldset>
+            <fieldset hidden={registrationStep !== 2} disabled={registrationStep !== 2} className="space-y-5">
+              <div className="relative z-20">
+                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                  {T.host.locationLabel}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder={T.host.locationPlaceholder}
+                    value={location}
+                    readOnly
+                    className="min-w-0 flex-1 text-xs font-bold border border-neutral-200 focus:outline-hidden p-3 rounded-[10px] bg-neutral-100 text-neutral-800 cursor-default"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={openAddressSearch}
+                    className="shrink-0 px-3 text-xs font-bold rounded-[10px] border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white transition-all"
+                  >
+                    {T.host.addressSearchButton}
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder={T.host.locationDetailPlaceholder}
+                  value={locationDetail}
+                  onChange={(e) => setLocationDetail(e.target.value)}
+                  className="mt-2 w-full text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-3 rounded-[10px] bg-neutral-50/50 focus:bg-white transition-all text-neutral-800"
+                  aria-label={T.host.locationDetailLabel}
+                />
+
+                {(isGeocoding || coords) && (
+                  <div className="mt-2 w-full rounded-[10px] overflow-hidden border border-neutral-200 bg-neutral-100">
+                    {coords && registrationStep === 2 ? (
+                      <>
+                        <p className="px-3 pt-2 text-[11px] font-bold text-neutral-500">
+                          {T.host.mapGuide}
+                        </p>
+                        <LocationPickerMap
+                          lat={coords.lat}
+                          lng={coords.lng}
+                          onChange={(lat, lng) => setCoords({ lat, lng })}
+                        />
+                      </>
+                    ) : (
+                      <div className="w-full h-[220px] md:h-[260px] flex items-center justify-center text-xs font-bold text-neutral-500">
+                        지도를 불러오는 중...
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {isAddressSearchOpen && (
+                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-[10px] bg-white shadow-2xl border border-neutral-200 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddressSearchOpen(false)}
+                      className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-white/90 hover:bg-neutral-100 text-neutral-600 cursor-pointer"
+                      aria-label="주소 검색 닫기"
+                    >
+                      <X size={18} />
+                    </button>
+                    <div ref={addressSearchRef} className="w-full h-[320px] md:h-[400px]" />
+                  </div>
+                )}
+              </div>            {/* Appointment Scheduling Settings (Visit Dates & Timeslots) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 border-t border-neutral-150 pt-5 pr-1">
+              {/* Left Side: Appointment Dates Selection */}
+              <div className="space-y-3">
+                <label className="block text-xs font-black text-neutral-800 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-[#008000]" />
+                  <span>{T.host.visitDatesLabel}</span>
+                </label>
+                <p className="text-[11px] text-neutral-450 leading-normal">
+                  {T.host.visitDatesHelp}
+                </p>
+
+                <div className="flex gap-2">
+                  <input
+                    type="date"
+                    value={dateInput}
+                    min={new Date().toISOString().split("T")[0]}
+                    onChange={(e) => setDateInput(e.target.value)}
+                    className="min-w-0 flex-1 text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-2 rounded-[10px] bg-neutral-50/50 text-neutral-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddDate}
+                    className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-xs font-black px-3 py-2 rounded-[10px] transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    {T.host.addDateButton}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 overflow-y-auto max-h-[85px] p-2 bg-neutral-50 rounded-[10px] border border-neutral-150">
+                  {availableDates.length === 0 ? (
+                    <span className="text-[10px] text-neutral-400 font-semibold p-1">
+                      {T.host.noDatesSet}
+                    </span>
+                  ) : (
+                    availableDates.map((date) => (
+                      <span
+                        key={date}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#008000]/10 text-[#008000] p-1 px-2.5 rounded-[10px] border border-[#008000]/10 animate-fadeIn"
+                      >
+                        {date}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDate(date)}
+                          className="hover:bg-[#008000]/10 text-[#008000] rounded-full w-3.5 h-3.5 inline-flex items-center justify-center text-[9px] font-black cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Right Side: Appointment Hours / Time slots Selection */}
+              <div className="space-y-3">
+                <label className="block text-xs font-black text-neutral-800 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#008000]" />
+                  <span>{T.host.timeSlotsLabel}</span>
+                </label>
+                <p className="text-[11px] text-neutral-450 leading-normal">
+                  {T.host.timeSlotsHelp}
+                </p>
+
+                {/* Preset Time Slots Toggler */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[T.host.timeSlotMorning, T.host.timeSlotAfternoon1, T.host.timeSlotAfternoon2, T.host.timeSlotEvening].map(
+                    (slot) => {
+                      const isChecked = availableTimeSlots.includes(slot);
+                      return (
+                        <button
+                          type="button"
+                          key={slot}
+                          onClick={() => handleToggleTimeSlot(slot)}
+                          className={`text-[11px] font-bold py-1.5 rounded-[10px] border transition-all cursor-pointer ${
+                            isChecked
+                              ? "bg-white border-[#008000] text-[#008000] font-extrabold"
+                              : "bg-white border-neutral-200 text-neutral-600 hover:border-neutral-300"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+
+                {/* Custom Time Slot Creator */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder={T.host.customTimeSlotPlaceholder}
+                    value={customTimeInput}
+                    onChange={(e) => setCustomTimeInput(e.target.value)}
+                    className="min-w-0 flex-1 text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-2 rounded-[10px] bg-neutral-50/50 text-neutral-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomTimeSlot}
+                    className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-xs font-black px-3 py-2 rounded-[10px] transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    {T.host.addTimeSlotButton}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 overflow-y-auto max-h-[85px] p-2 bg-neutral-50 rounded-[10px] border border-neutral-150">
+                  {availableTimeSlots.length === 0 ? (
+                    <span className="text-[10px] text-neutral-400 font-semibold p-1">
+                      {T.host.noTimeSlotsActive}
+                    </span>
+                  ) : (
+                    availableTimeSlots.map((slot) => (
+                      <span
+                        key={slot}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold bg-neutral-100 text-neutral-800 p-1 px-2.5 rounded-[10px] border border-neutral-200"
+                      >
+                        {slot}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTimeSlot(slot)}
+                          className="hover:bg-neutral-200 text-neutral-900 rounded-full w-3.5 h-3.5 inline-flex items-center justify-center text-[9px] font-black cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            </fieldset>
+            <fieldset hidden={registrationStep !== 3} disabled={registrationStep !== 3} className="space-y-5">
+              <div>
+                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                  {T.host.descriptionLabel}
+                </label>
+                <textarea
+                  placeholder={T.host.descriptionPlaceholder}
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-3 rounded-[10px] bg-neutral-50/50 focus:bg-white transition-all text-neutral-800"
+                  required
+                />
+              </div>            {/* Image Upload Dropzone (Max 8 photos, Supports Drag & Drop) */}
             <div className="space-y-3">
               <div className="flex justify-between items-center text-xs font-bold text-neutral-700">
                 <span>{T.host.photosLabel}</span>
@@ -713,144 +874,26 @@ export default function HostDashboard({
               </div>
             </div>
 
-            {/* Appointment Scheduling Settings (Visit Dates & Timeslots) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 border-t border-neutral-150 pt-5 pr-1">
-              {/* Left Side: Appointment Dates Selection */}
-              <div className="space-y-3">
-                <label className="block text-xs font-black text-neutral-800 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#008000]" />
-                  <span>{T.host.visitDatesLabel}</span>
-                </label>
-                <p className="text-[11px] text-neutral-450 leading-normal">
-                  {T.host.visitDatesHelp}
-                </p>
-
-                <div className="flex gap-2">
-                  <input
-                    type="date"
-                    value={dateInput}
-                    min={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => setDateInput(e.target.value)}
-                    className="flex-1 text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-2 rounded-[10px] bg-neutral-50/50 text-neutral-800"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddDate}
-                    className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-xs font-black px-3 py-2 rounded-[10px] transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    {T.host.addDateButton}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 overflow-y-auto max-h-[85px] p-2 bg-neutral-50 rounded-[10px] border border-neutral-150">
-                  {availableDates.length === 0 ? (
-                    <span className="text-[10px] text-neutral-400 font-semibold p-1">
-                      {T.host.noDatesSet}
-                    </span>
-                  ) : (
-                    availableDates.map((date) => (
-                      <span
-                        key={date}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#008000]/10 text-[#008000] p-1 px-2.5 rounded-[10px] border border-[#008000]/10 animate-fadeIn"
-                      >
-                        {date}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDate(date)}
-                          className="hover:bg-[#008000]/10 text-[#008000] rounded-full w-3.5 h-3.5 inline-flex items-center justify-center text-[9px] font-black cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Right Side: Appointment Hours / Time slots Selection */}
-              <div className="space-y-3">
-                <label className="block text-xs font-black text-neutral-800 flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-[#008000]" />
-                  <span>{T.host.timeSlotsLabel}</span>
-                </label>
-                <p className="text-[11px] text-neutral-450 leading-normal">
-                  {T.host.timeSlotsHelp}
-                </p>
-
-                {/* Preset Time Slots Toggler */}
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[T.host.timeSlotMorning, T.host.timeSlotAfternoon1, T.host.timeSlotAfternoon2, T.host.timeSlotEvening].map(
-                    (slot) => {
-                      const isChecked = availableTimeSlots.includes(slot);
-                      return (
-                        <button
-                          type="button"
-                          key={slot}
-                          onClick={() => handleToggleTimeSlot(slot)}
-                          className={`text-[11px] font-bold py-1.5 rounded-[10px] border transition-all cursor-pointer ${
-                            isChecked
-                              ? "bg-white border-[#008000] text-[#008000] font-extrabold"
-                              : "bg-white border-neutral-200 text-neutral-600 hover:border-neutral-300"
-                          }`}
-                        >
-                          {slot}
-                        </button>
-                      );
-                    },
-                  )}
-                </div>
-
-                {/* Custom Time Slot Creator */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder={T.host.customTimeSlotPlaceholder}
-                    value={customTimeInput}
-                    onChange={(e) => setCustomTimeInput(e.target.value)}
-                    className="flex-1 text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-2 rounded-[10px] bg-neutral-50/50 text-neutral-800"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomTimeSlot}
-                    className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-xs font-black px-3 py-2 rounded-[10px] transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    {T.host.addTimeSlotButton}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 overflow-y-auto max-h-[85px] p-2 bg-neutral-50 rounded-[10px] border border-neutral-150">
-                  {availableTimeSlots.length === 0 ? (
-                    <span className="text-[10px] text-neutral-400 font-semibold p-1">
-                      {T.host.noTimeSlotsActive}
-                    </span>
-                  ) : (
-                    availableTimeSlots.map((slot) => (
-                      <span
-                        key={slot}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold bg-neutral-100 text-neutral-800 p-1 px-2.5 rounded-[10px] border border-neutral-200"
-                      >
-                        {slot}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTimeSlot(slot)}
-                          className="hover:bg-neutral-200 text-neutral-900 rounded-full w-3.5 h-3.5 inline-flex items-center justify-center text-[9px] font-black cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
+            </fieldset>
+            {registrationStep === 4 && <section className="space-y-4 rounded-[10px] border border-neutral-200 p-4">
+              <h4 className="text-sm font-bold text-neutral-900">{T.registration.summary}</h4>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-neutral-700">
+                {[
+                  [T.host.titleLabel, title], [T.host.priceLabel, `₩${pricePerVisit.toLocaleString("ko-KR")}`],
+                  [T.host.maxGuestsLabel, maxGuests], [T.host.roomsLabel, rooms], [T.host.bathroomsLabel, bathrooms], [T.host.areaLabel, area],
+                  [T.host.locationLabel, `${location} ${locationDetail}`], [T.host.visitDatesLabel, availableDates.join(", ")],
+                  [T.host.timeSlotsLabel, availableTimeSlots.join(", ")], [T.host.descriptionLabel, description],
+                ].map(([label, value]) => <div key={String(label)} className="min-w-0"><dt className="font-bold">{label}</dt><dd className="mt-1 break-words whitespace-pre-line">{value}</dd></div>)}
+              </dl>
+              <div className="grid grid-cols-3 gap-2">{uploadedImages.map((image, index) => <img key={index} src={image} alt={`${T.host.registeredPhotoAltPrefix}${index + 1}`} className="aspect-square w-full rounded-[10px] object-cover" />)}</div>
+              <p className="text-xs text-[#008000]">{T.registration.approvalNotice}</p>
+            </section>}
+            {stepError && <p role="alert" className="text-sm text-neutral-700">{stepError}</p>}
+            <div className="flex gap-3">
+              {registrationStep > 1 && <button type="button" onClick={() => moveToStep(registrationStep - 1)} className="min-h-11 rounded-[10px] border border-[#008000] bg-white px-5 text-sm font-bold text-[#008000]">{T.registration.previous}</button>}
+              {registrationStep < 4 ? <button key="next-step" type="button" onClick={() => { if (validateStep(registrationStep)) moveToStep(registrationStep + 1); }} className="min-h-11 flex-1 rounded-[10px] border border-[#008000] bg-white px-4 text-sm font-bold text-[#008000]">{T.registration.next}</button> :
+                <button key="submit-listing" type="submit" className="min-h-11 flex-1 rounded-[10px] border border-[#008000] bg-white px-4 text-sm font-bold text-[#008000]">{T.host.submitListingButton}</button>}
             </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              className="w-full bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white text-xs md:text-sm font-bold py-3.5 px-4 rounded-[10px] cursor-pointer transition-all mt-4"
-            >
-              {T.host.submitListingButton}
-            </button>
           </form>
       </div>
 

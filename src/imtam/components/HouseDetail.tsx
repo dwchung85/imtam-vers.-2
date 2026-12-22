@@ -377,6 +377,13 @@ export default function HouseDetail({
                   </h1>
 
                   {/* Intro */}
+                  {house.approvalStatus === "approved" && (
+                    <span className="mt-3 inline-flex rounded-[10px] border border-[#008000] bg-white px-2 py-1 text-xs font-semibold text-[#008000]">{T.trust.approved}</span>
+                  )}
+                  <div className="mt-4 rounded-[10px] border border-neutral-200 bg-neutral-50 p-3">
+                    <h2 className="text-sm font-bold text-[#008000]">{T.trust.safetyTitle}</h2>
+                    <p className="mt-1 whitespace-pre-line text-xs leading-5 text-neutral-600">{T.trust.safetyBody}</p>
+                  </div>
                   <div className="pt-3">
                     <p className="text-sm text-neutral-600 leading-relaxed whitespace-pre-line">
                       {house.description}
