@@ -13,12 +13,15 @@ export interface HouseConversation {
   createdAt: string;
 }
 
+export interface ChatPerson { id: string; name: string; avatar: string }
+
 export interface HouseMessage {
   id: string;
   conversationId: string;
   senderId: string;
   body: string;
   createdAt: string;
+  readAt: string | null;
 }
 
 type ConversationRow = {
@@ -37,6 +40,7 @@ export type HouseMessageRow = {
   sender_id: string;
   body: string;
   created_at: string;
+  read_at?: string | null;
 };
 
 function conversationFromRow(row: ConversationRow): HouseConversation {
@@ -58,6 +62,7 @@ export function houseMessageFromRow(row: HouseMessageRow): HouseMessage {
     senderId: row.sender_id,
     body: row.body,
     createdAt: row.created_at,
+    readAt: row.read_at ?? null,
   };
 }
 
@@ -142,7 +147,7 @@ export async function fetchHouseMessages(
 
   const { data, error } = await supabase
     .from("house_messages")
-    .select("id, conversation_id, sender_id, body, created_at")
+    .select("id, conversation_id, sender_id, body, created_at, read_at")
     .eq("conversation_id", conversation.id)
     .order("created_at", { ascending: false })
     .limit(200);
@@ -165,9 +170,23 @@ export async function sendHouseMessage(
   const { data, error } = await supabase
     .from("house_messages")
     .insert({ conversation_id: conversation.id, sender_id: userId, body: trimmedBody })
-    .select("id, conversation_id, sender_id, body, created_at")
+    .select("id, conversation_id, sender_id, body, created_at, read_at")
     .single();
 
   if (error) throw error;
   return houseMessageFromRow(data);
+}
+
+export async function fetchChatPeople(conversationIds: string[]): Promise<ChatPerson[]> {
+  if (!conversationIds.length) return [];
+  const { data, error } = await supabase.rpc("get_house_chat_people", { p_conversation_ids: conversationIds });
+  if (error) throw error;
+  return data;
+}
+
+export async function markHouseMessagesRead(conversationId: string, messageIds: string[]): Promise<HouseMessage[]> {
+  if (!messageIds.length) return [];
+  const { data, error } = await supabase.rpc("mark_house_messages_read", { p_conversation_id: conversationId, p_message_ids: messageIds });
+  if (error) throw error;
+  return data.map(houseMessageFromRow);
 }

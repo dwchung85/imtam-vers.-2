@@ -71,6 +71,13 @@
       "when": 1797980898249,
       "tag": "0009_tour_arrival_completion_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798077951190,
+      "tag": "0010_house_chat_read_receipts",
+      "breakpoints": true
     }
   ]
 }

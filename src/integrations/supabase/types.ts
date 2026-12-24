@@ -229,6 +229,7 @@ export type Database = {
           conversation_id: string
           created_at: string
           id: string
+          read_at: string | null
           sender_id: string
         }
         ComputedFields: never
@@ -237,6 +238,7 @@ export type Database = {
           conversation_id: string
           created_at?: string
           id?: string
+          read_at?: string | null
           sender_id: string
         }
         Update: {
@@ -244,6 +246,7 @@ export type Database = {
           conversation_id?: string
           created_at?: string
           id?: string
+          read_at?: string | null
           sender_id?: string
         }
         Relationships: [
@@ -629,6 +632,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_house_chat_people: {
+        Args: { p_conversation_ids: string[] }
+        Returns: {
+          avatar: string
+          id: string
+          name: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -643,6 +654,23 @@ export type Database = {
           visit_date: string
           visit_time_slot: string
         }[]
+      }
+      mark_house_messages_read: {
+        Args: { p_conversation_id: string; p_message_ids: string[] }
+        Returns: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          read_at: string | null
+          sender_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "house_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       wallet_apply: {
         Args: {
