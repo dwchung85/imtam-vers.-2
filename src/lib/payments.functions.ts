@@ -31,7 +31,7 @@ export const createTourPayment = createServerFn({ method: "POST" })
       .select("id, title, image_url, price_per_visit, host_id, approval_status")
       .eq("id", data.houseId)
       .maybeSingle();
-    if (hErr || !house) throw new Error("매물을 찾을 수 없습니다.");
+    if (hErr || !house) throw new Error("집을 찾을 수 없습니다.");
 
     const { data: profile } = await supabase.from("profiles").select("name").eq("id", userId).maybeSingle();
     const amount = computeTourAmount(house.price_per_visit, data.totalVisitors);

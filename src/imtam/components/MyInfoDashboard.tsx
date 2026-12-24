@@ -384,10 +384,10 @@ export default function MyInfoDashboard({
       <div className="bg-white rounded-[10px] border border-neutral-200 p-6 space-y-4">
         <h4 className="font-bold text-neutral-900 text-sm md:text-base flex items-center gap-2">
           <Heart className="w-4 h-4 text-[#008000]" />
-          찜한 매물 ({favoriteHouses.length})
+          찜한 집 ({favoriteHouses.length})
         </h4>
         {favoriteHouses.length === 0 ? (
-          <p className="text-xs text-neutral-500">아직 찜한 매물이 없습니다. 상세보기에서 하트를 눌러 찜해보세요.</p>
+          <p className="text-xs text-neutral-500">아직 찜한 집이 없습니다. 상세보기에서 하트를 눌러 찜해보세요.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {favoriteHouses.map((h) => (

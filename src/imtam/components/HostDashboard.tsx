@@ -992,9 +992,6 @@ export default function HostDashboard({
             <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-neutral-50 rounded-[10px] border border-dashed border-neutral-200">
               <Calendar className="w-10 h-10 text-neutral-300 mb-2" />
               <p className="text-neutral-500 text-xs font-bold">{T.host.noBookingsYet}</p>
-              <p className="text-[10px] text-neutral-400 mt-1 max-w-[200px] leading-relaxed font-semibold">
-                {T.host.switchAccountHint}
-              </p>
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
