@@ -93,28 +93,32 @@ export const confirmTourPayment = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: pay } = await db.from("payments").select("*").eq("order_id", data.orderId).maybeSingle();
     if (!pay || pay.guest_id !== context.userId) throw new Error("결제 내역을 찾을 수 없습니다.");
-    if (pay.status === "paid") return { ok: true, amount: pay.amount };
-    if (pay.status !== "ready") throw new Error("이미 처리되었거나 취소된 결제입니다.");
     if (pay.amount !== data.amount) throw new Error("결제 금액이 주문 금액과 일치하지 않습니다.");
-
-    const result = await tossPost(
-      "/payments/confirm",
-      { paymentKey: data.paymentKey, orderId: data.orderId, amount: pay.amount },
-      `confirm-${data.orderId}`,
-    );
-
-    const now = new Date().toISOString();
-    await db
-      .from("payments")
-      .update({
-        status: "paid",
-        payment_key: data.paymentKey,
-        method: typeof result.method === "string" ? result.method : "계좌이체",
-        approved_at: typeof result.approvedAt === "string" ? result.approvedAt : now,
-        updated_at: now,
-      })
-      .eq("id", pay.id);
-    await db.from("bookings").update({ payment_status: "paid" }).eq("id", pay.booking_id);
+    if (pay.status !== "paid") {
+      if (pay.status !== "ready") throw new Error("이미 처리되었거나 취소된 결제입니다.");
+      const result = await tossPost(
+        "/payments/confirm",
+        { paymentKey: data.paymentKey, orderId: data.orderId, amount: pay.amount },
+        `confirm-${data.orderId}`,
+      );
+      const now = new Date().toISOString();
+      const { error: pErr } = await db
+        .from("payments")
+        .update({
+          status: "paid",
+          payment_key: data.paymentKey,
+          method: typeof result["method"] === "string" ? result["method"] : "계좌이체",
+          approved_at: typeof result["approvedAt"] === "string" ? result["approvedAt"] : now,
+          updated_at: now,
+        })
+        .eq("id", pay.id);
+      if (pErr) throw new Error("결제 승인은 되었지만 기록하지 못했습니다. 다시 확인해 주세요.");
+    }
+    // 승인 뒤 예약 저장이 실패했다면 같은 주문 재확인 시 복구한다. 금액은 다시 청구하지 않는다.
+    const { data: rows, error: bErr } = await db.from("bookings")
+      .update({ payment_status: "paid" }).eq("id", pay.booking_id)
+      .neq("status", "cancelled").select("id");
+    if (bErr || !rows?.length) throw new Error("결제 승인 후 예약 상태를 기록하지 못했습니다. 다시 확인해 주세요.");
     return { ok: true, amount: pay.amount };
   });
 
@@ -131,11 +135,14 @@ export const failTourPayment = createServerFn({ method: "POST" })
     if (!pay || pay.guest_id !== context.userId) return { ok: false };
     if (pay.status !== "ready") return { ok: true };
     const now = new Date().toISOString();
-    await db
+    const { data: failed, error: pErr } = await db
       .from("payments")
       .update({ status: "failed", cancel_reason: (data.reason ?? "").slice(0, 200), updated_at: now })
-      .eq("id", pay.id);
-    await db.from("bookings").update({ status: "cancelled", payment_status: "failed" }).eq("id", pay.booking_id);
+      .eq("id", pay.id).eq("status", "ready").select("id");
+    if (pErr) throw new Error("미결제 주문을 정리하지 못했습니다.");
+    if (!failed?.length) return { ok: true };
+    const { error: bErr } = await db.from("bookings").update({ status: "cancelled", payment_status: "failed" }).eq("id", pay.booking_id);
+    if (bErr) throw new Error("예약 상태를 정리하지 못했습니다.");
     return { ok: true };
   });
 
@@ -163,7 +170,8 @@ async function loadBookingForCaller(context: CallerContext, bookingId: string) {
 
 async function hasOpenReport(bookingId: string): Promise<boolean> {
   const db = await admin();
-  const { data } = await db.from("booking_reports").select("id").eq("booking_id", bookingId).eq("status", "open").maybeSingle();
+  const { data, error } = await db.from("booking_reports").select("id").eq("booking_id", bookingId).eq("status", "open").maybeSingle();
+  if (error) throw new Error("신고 상태를 확인하지 못했습니다. 다시 시도해 주세요.");
   return Boolean(data);
 }
 

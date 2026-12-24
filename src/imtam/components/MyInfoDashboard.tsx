@@ -95,11 +95,6 @@ export default function MyInfoDashboard({
   const hostHouseIds = hostHouses.map((h) => h.id);
   const receivedBookings = bookings.filter((b) => hostHouseIds.includes(b.houseId));
 
-  // Stats calculation
-  const totalHostEarnings = receivedBookings
-    .filter((b) => b.status === "confirmed" || b.status === "completed")
-    .reduce((sum, b) => sum + b.totalPrice, 0);
-
   // 집주인 정산 대기·보류 금액 (실제 송금 전 기록)
   const [payouts, setPayouts] = useState({ pending: 0, onHold: 0 });
   useEffect(() => {
@@ -113,7 +108,7 @@ export default function MyInfoDashboard({
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [currentUser.id, bookings.length]);
+  }, [currentUser.id, bookings]);
   const confirmedCount = receivedBookings.filter((b) => b.status === "confirmed").length;
   const completedCount = receivedBookings.filter((b) => b.status === "completed").length;
 
@@ -210,10 +205,10 @@ export default function MyInfoDashboard({
       <div className="bg-white rounded-[10px] border border-neutral-200 p-5 md:p-6">
         <div className="mb-4">
           <span className="text-[11px] font-semibold text-neutral-500 block">
-            {T.host.totalEarningsLabel}
+            {T.wallet.pendingPayoutLabel}
           </span>
           <div className="mt-1 text-2xl md:text-3xl font-black text-neutral-900">
-            ₩{totalHostEarnings.toLocaleString()}
+            ₩{payouts.pending.toLocaleString()}
           </div>
         </div>
 
@@ -226,17 +221,11 @@ export default function MyInfoDashboard({
             <span className="text-[11px] font-semibold text-neutral-500 block">{T.host.completedCountPrefix}</span>
             <span className="text-lg font-bold text-neutral-900">{completedCount}{T.host.completedCountSuffix}</span>
           </div>
-          {(payouts.pending > 0 || payouts.onHold > 0) && (
-            <>
-              <div>
-                <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.pendingPayoutLabel}</span>
-                <span className="text-lg font-bold text-[#008000]">₩{payouts.pending.toLocaleString()}</span>
-              </div>
-              <div>
-                <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.onHoldPayoutLabel}</span>
-                <span className="text-lg font-bold text-neutral-900">{payouts.onHold}{T.host.completedCountSuffix}</span>
-              </div>
-            </>
+          {payouts.onHold > 0 && (
+            <div>
+              <span className="text-[11px] font-semibold text-neutral-500 block">{T.wallet.onHoldPayoutLabel}</span>
+              <span className="text-lg font-bold text-neutral-900">{payouts.onHold}{T.host.completedCountSuffix}</span>
+            </div>
           )}
         </div>
       </div>

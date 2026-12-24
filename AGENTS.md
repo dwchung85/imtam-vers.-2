@@ -19,7 +19,7 @@ Toss Payments money flows (checkout confirm at booking, refund on cancel/reject/
 
 Tour progress rules (arrival day, complete/report eligibility, auto-complete deadline, refund route, report outcome) are pure functions in `src/lib/tourFlow.ts` and the fee split in `src/lib/settlement.ts`, shared by server code, screens and the workflow so one tested rule decides each case.
 
-Auto-completion of unconfirmed tours runs as the App Workflow in `src/lib/workflows/auto-complete-tours` on an hourly schedule, not as a database cron job, because Lovable runs and secures workflows without a public endpoint.
+Auto-completion of confirmed tours runs as the App Workflow in `src/lib/workflows/auto-complete-tours` on an hourly schedule, not as a database cron job, because Lovable runs and secures workflows without a public endpoint.
 
 Completion records the host share as `payments.payout_status = 'pending'` only and never credits a wallet or sends money; real payouts wait for a payout provider contract.
 

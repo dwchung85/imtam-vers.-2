@@ -49,6 +49,22 @@ export async function settleBooking(
   if (pErr) throw new Error("결제 기록을 확인하지 못했습니다.");
   if (pay && pay.status !== "paid") throw new Error("결제가 완료되지 않은 예약입니다.");
 
+  const { data: booking, error: bookingError } = await db.from("bookings")
+    .select("status, payment_status, visit_date, visit_time_slot").eq("id", bookingId).maybeSingle();
+  if (bookingError || !booking) throw new Error("예약 상태를 확인하지 못했습니다.");
+  if (booking.status !== "confirmed") return { completed: false, hostAmount: null };
+  if (!pay && booking.payment_status !== "not_required") throw new Error("결제 기록이 없는 예약입니다.");
+  if (!opts.fromReport) {
+    const { data: report, error } = await db.from("booking_reports").select("id")
+      .eq("booking_id", bookingId).eq("status", "open").maybeSingle();
+    if (error) throw new Error("신고 상태를 확인하지 못했습니다.");
+    if (report) return { completed: false, hostAmount: null };
+    if (opts.auto && !isAutoCompleteDue({ status: booking.status, paymentStatus: booking.payment_status,
+      visitDate: booking.visit_date, visitTimeSlot: booking.visit_time_slot }, new Date(), false)) {
+      return { completed: false, hostAmount: null };
+    }
+  }
+
   const expected = opts.fromReport ? "on_hold" : "none";
   let hostAmount: number | null = null;
   if (pay) {
@@ -102,8 +118,14 @@ export async function refundBooking(
 
   const route = refundRoute(pay);
   if (route === "blocked") throw new Error("이미 정산 대기로 넘어간 투어는 환불할 수 없습니다.");
-  let refunded = false;
+  let refunded = pay?.status === "refunded";
   if (pay && (route === "toss" || route === "wallet")) {
+    // 정산·신고와 동시에 처리되지 않도록 환불 진행 상태를 먼저 선점한다.
+    // 외부 환불 성공 뒤 저장이 실패해도 이 상태에서 같은 멱등 키로 재시도 가능하다.
+    const { data: locked, error: lockError } = await db.from("payments")
+      .update({ payout_status: "refund_pending", updated_at: now })
+      .eq("id", pay.id).eq("status", "paid").in("payout_status", ["none", "on_hold", "refund_pending"]).select("id");
+    if (lockError || !locked?.length) throw new Error("환불할 수 없는 결제 상태입니다.");
     if (route === "wallet") {
       const { error } = await db.rpc("wallet_apply", {
         _user_id: pay.guest_id, _delta: pay.amount, _type: "tour_refund", _booking_id: booking.id, _ref: booking.id,
@@ -122,9 +144,11 @@ export async function refundBooking(
     }
     refunded = true;
   } else if (pay && route === "release") {
-    await db.from("payments").update({ status: "failed", updated_at: now }).eq("id", pay.id);
+    const { error } = await db.from("payments").update({ status: "failed", updated_at: now }).eq("id", pay.id).eq("status", "ready");
+    if (error) throw new Error("미결제 주문을 정리하지 못했습니다.");
   }
 
+  if (pay?.status === "paid" && route === "none") throw new Error("환불 결제 정보를 확인하지 못했습니다.");
   const { error: bErr } = await db
     .from("bookings")
     .update({ status: "cancelled", payment_status: refunded ? "refunded" : booking.payment_status })
