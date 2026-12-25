@@ -293,6 +293,36 @@ export type Database = {
           },
         ]
       }
+      house_residency_docs: {
+        Row: {
+          doc_registration: string
+          doc_utility: string
+          house_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc_registration?: string
+          doc_utility?: string
+          house_id: string
+          updated_at?: string
+        }
+        Update: {
+          doc_registration?: string
+          doc_utility?: string
+          house_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "house_residency_docs_house_id_fkey"
+            columns: ["house_id"]
+            isOneToOne: true
+            referencedRelation: "houses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       houses: {
         Row: {
           amenities: NonNullable<Json>
@@ -353,7 +383,7 @@ export type Database = {
           reject_reason?: string
           residency_doc_registration?: string
           residency_doc_utility?: string
-          residency_verified?: never
+          residency_verified?: boolean | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviews_count?: number
@@ -386,7 +416,7 @@ export type Database = {
           reject_reason?: string
           residency_doc_registration?: string
           residency_doc_utility?: string
-          residency_verified?: never
+          residency_verified?: boolean | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviews_count?: number

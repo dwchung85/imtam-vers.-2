@@ -169,6 +169,31 @@ export async function fetchHouseFull(houseId: string): Promise<House | null> {
   return houseFromRow(data as unknown as HouseRow);
 }
 
+// 거주 증빙 문서는 그 집의 호스트와 관리자에게만 행이 돌아온다. 공개 조회에는 넣지 않는다.
+async function fetchResidencyDocs(houseIds?: string[]): Promise<Record<string, { registration: string; utility: string }>> {
+  if (houseIds && houseIds.length === 0) return {};
+  const query = supabase.from('house_residency_docs').select('house_id, doc_registration, doc_utility');
+  const { data, error } = await (houseIds ? query.in('house_id', houseIds) : query);
+  if (error) {
+    console.error('fetchResidencyDocs error', error);
+    return {};
+  }
+  return Object.fromEntries(
+    (data ?? []).map((r) => [r.house_id, { registration: r.doc_registration, utility: r.doc_utility }]),
+  );
+}
+
+// 관리자 화면용: 비공개로 보관하는 동·호수와 증빙 문서를 집 정보에 합친다.
+async function withPrivateFields(list: House[], houseIds?: string[]): Promise<House[]> {
+  const [details, docs] = await Promise.all([fetchHouseLocationDetails(houseIds), fetchResidencyDocs(houseIds)]);
+  return list.map((h) => ({
+    ...h,
+    locationDetail: details[h.id] ?? h.locationDetail,
+    residencyDocRegistration: docs[h.id]?.registration ?? h.residencyDocRegistration,
+    residencyDocUtility: docs[h.id]?.utility ?? h.residencyDocUtility,
+  }));
+}
+
 // 관리자 심사용: 사진·증빙 문서 포함 전체
 export async function fetchHousesFull(): Promise<House[]> {
   const { data, error } = await supabase.from('houses').select('*').order('created_at', { ascending: false });
@@ -176,8 +201,7 @@ export async function fetchHousesFull(): Promise<House[]> {
     console.error('fetchHousesFull error', error);
     return [];
   }
-  const details = await fetchHouseLocationDetails();
-  return (data as HouseRow[]).map(houseFromRow).map((h) => ({ ...h, locationDetail: details[h.id] ?? h.locationDetail }));
+  return withPrivateFields((data as HouseRow[]).map(houseFromRow));
 }
 
 export async function fetchHouses(): Promise<House[]> {
@@ -321,11 +345,11 @@ export async function submitBookingReviewDb(
   }
   const { data: houseRow, error: hErr } = await supabase
     .from('houses')
-    .select('*')
+    .select(HOUSE_LIST_COLS)
     .eq('id', bookingRow.house_id)
     .single();
   if (hErr || !houseRow) return null;
-  return houseFromRow(houseRow as HouseRow);
+  return houseFromRow(houseRow as unknown as HouseRow);
 }
 
 // ============================
@@ -366,5 +390,7 @@ export async function updateHouseApprovalDb(
     console.error('updateHouseApprovalDb error', error);
     return null;
   }
-  return houseFromRow(data as HouseRow);
+  // 응답의 빈 칸이 관리자 화면의 동·호수와 증빙 문서를 덮어쓰지 않게 다시 합친다.
+  const [house] = await withPrivateFields([houseFromRow(data as HouseRow)], [houseId]);
+  return house ?? null;
 }
