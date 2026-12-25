@@ -580,6 +580,7 @@ export default function HostDashboard({
                   className="mt-2 w-full text-xs font-bold border border-neutral-200 focus:border-[#008000] focus:outline-hidden p-3 rounded-[10px] bg-neutral-50/50 focus:bg-white transition-all text-neutral-800"
                   aria-label={T.host.locationDetailLabel}
                 />
+                <p className="mt-1.5 text-xs font-medium text-neutral-500">{T.host.locationDetailNotice}</p>
 
                 {(isGeocoding || coords) && (
                   <div className="mt-2 w-full rounded-[10px] overflow-hidden border border-neutral-200 bg-neutral-100">

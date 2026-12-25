@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Booking } from '../types';
+import { useEffect, useState } from 'react';
+import { Booking, House } from '../types';
+import { fetchHouseLocationDetails } from '../dbService';
 import { Calendar, CheckCircle, Clock, AlertCircle, Star, Award } from 'lucide-react';
 import { T } from '../strings';
 import TourCostHelp from './TourCostHelp';
@@ -8,6 +9,7 @@ import { REPORT_REASONS, canCompleteOrReport, type ReportReason } from '@/lib/to
 
 interface GuestDashboardProps {
   bookings: Booking[];
+  houses: House[];
   currentUserId: string;
   onCancelBooking: (bookingId: string) => void;
   onArrive: (bookingId: string) => Promise<void>;
@@ -16,11 +18,30 @@ interface GuestDashboardProps {
   onSubmitReview: (bookingId: string, rating: number) => void;
 }
 
-export default function GuestDashboard({ bookings, currentUserId, onCancelBooking, onArrive, onComplete, onReport, onSubmitReview }: GuestDashboardProps) {
+export default function GuestDashboard({ bookings, houses, currentUserId, onCancelBooking, onArrive, onComplete, onReport, onSubmitReview }: GuestDashboardProps) {
   // Filter bookings belonging to current user
   const guestBookings = bookings.filter(
     (b) => b.guestId === currentUserId && b.paymentStatus !== 'unpaid' && b.paymentStatus !== 'failed',
   );
+  // 확정된 예약의 동·호수만 따로 읽는다. 확정/취소로 바뀌거나 계정이 바뀌면 지우고 다시 읽는다.
+  const confirmedKey = guestBookings
+    .filter((b) => b.status === 'confirmed')
+    .map((b) => `${b.id}:${b.houseId}:${b.paymentStatus ?? ''}`)
+    .sort()
+    .join(',');
+  const [visitDetails, setVisitDetails] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    setVisitDetails({});
+    const ids = [...new Set(confirmedKey.split(',').filter(Boolean).map((k) => k.split(':')[1] ?? ''))].filter(Boolean);
+    if (!currentUserId || ids.length === 0) return;
+    fetchHouseLocationDetails(ids).then((m) => {
+      if (alive) setVisitDetails(m);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [currentUserId, confirmedKey]);
   const [draftRatings, setDraftRatings] = useState<Record<string, number>>({});
   const [hoverRatings, setHoverRatings] = useState<Record<string, number>>({});
   const [reportingId, setReportingId] = useState<string | null>(null);
@@ -69,6 +90,8 @@ export default function GuestDashboard({ bookings, currentUserId, onCancelBookin
             const display = hover || draft || booking.rating || 0;
             const alreadyReviewed = typeof booking.rating === 'number';
             const reportOpen = booking.reportStatus === 'open';
+            const roadAddress = isConfirmed ? houses.find((h) => h.id === booking.houseId)?.location ?? '' : '';
+            const detailAddress = isConfirmed ? visitDetails[booking.houseId] ?? '' : '';
             const canFinish = canCompleteOrReport(
               {
                 status: booking.status,
@@ -141,6 +164,15 @@ export default function GuestDashboard({ bookings, currentUserId, onCancelBookin
                       <span className="text-neutral-400">{T.guest.accompanyingLabel}</span>
                       <span className="text-neutral-800 font-bold">{booking.totalVisitors}{T.guest.peopleIncludingApplicant}</span>
                     </div>
+                    {isConfirmed && (roadAddress || detailAddress) && (
+                      <div className="flex justify-between gap-3">
+                        <span className="shrink-0 text-neutral-400">{T.guest.visitAddressLabel}</span>
+                        <span className="min-w-0 text-right text-neutral-800 font-bold break-keep">
+                          {roadAddress}
+                          {detailAddress && <span className="block">{detailAddress}</span>}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Payment total */}

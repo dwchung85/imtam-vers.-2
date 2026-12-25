@@ -618,6 +618,7 @@ export default function App() {
                 (currentUser ? (
                   <GuestDashboard
                     bookings={bookingsView}
+                    houses={houses}
                     currentUserId={currentUser.id}
                     onCancelBooking={handleCancelBooking}
                     onArrive={handleArrive}

@@ -78,6 +78,13 @@
       "when": 1798077951190,
       "tag": "0010_house_chat_read_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798170406343,
+      "tag": "0011_house_private_details",
+      "breakpoints": true
     }
   ]
 }

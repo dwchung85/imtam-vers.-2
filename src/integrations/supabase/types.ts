@@ -266,6 +266,33 @@ export type Database = {
           },
         ]
       }
+      house_private_details: {
+        Row: {
+          house_id: string
+          location_detail: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          house_id: string
+          location_detail?: string
+          updated_at?: string
+        }
+        Update: {
+          house_id?: string
+          location_detail?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "house_private_details_house_id_fkey"
+            columns: ["house_id"]
+            isOneToOne: true
+            referencedRelation: "houses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       houses: {
         Row: {
           amenities: NonNullable<Json>

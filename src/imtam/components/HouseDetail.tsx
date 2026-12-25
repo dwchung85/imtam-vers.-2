@@ -22,7 +22,7 @@ import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { fetchHouseSlotLoad } from "../dbService";
+import { fetchHouseLocationDetails, fetchHouseSlotLoad } from "../dbService";
 import { T } from "../strings";
 
 interface HouseDetailProps {
@@ -63,6 +63,22 @@ export default function HouseDetail({
     });
     return () => {
       c = true;
+    };
+  }, [currentUserId, house.id]);
+  // 동·호수: 권한이 있는 사람에게만 값이 돌아온다 (null = 확인 중)
+  const [locationDetail, setLocationDetail] = useState<string | null>(currentUserId ? null : "");
+  useEffect(() => {
+    let alive = true;
+    if (!currentUserId) {
+      setLocationDetail("");
+      return;
+    }
+    setLocationDetail(null);
+    fetchHouseLocationDetails([house.id]).then((m) => {
+      if (alive) setLocationDetail(m[house.id] ?? "");
+    });
+    return () => {
+      alive = false;
     };
   }, [currentUserId, house.id]);
   const [successBooking, setSuccessBooking] = useState<boolean>(false);
@@ -414,8 +430,15 @@ export default function HouseDetail({
                         <MapPin className="w-4 h-4 text-[#008000] shrink-0" />
                         <span>{house.location}</span>
                       </span>
-                      {house.locationDetail && (
-                        <span className="text-neutral-600 pl-5">{house.locationDetail}</span>
+                      {locationDetail ? (
+                        <span className="text-neutral-600 pl-5">{locationDetail}</span>
+                      ) : (
+                        locationDetail === "" &&
+                        house.hostId !== currentUserId && (
+                          <span className="pl-5 text-xs font-medium text-neutral-500">
+                            {T.houseDetail.locationDetailHidden}
+                          </span>
+                        )
                       )}
                       {house.lat != null && house.lng != null && (
                         <div className="mt-3 w-full rounded-[10px] overflow-hidden border border-neutral-200 bg-neutral-100">

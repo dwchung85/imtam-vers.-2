@@ -143,12 +143,26 @@ export async function fetchProfile(userId: string): Promise<UserProfile | null> 
 // ============================
 // 목록에는 대표 사진 1장만 받고, 전체 사진·증빙 문서는 상세/관리자 화면에서만 받는다.
 const HOUSE_LIST_COLS =
-  'id, title, description, price_per_visit, image_url, location, location_detail, host_id, host_name, host_avatar, amenities, max_guests, rating, reviews_count, available_dates, available_time_slots, rooms, bathrooms, area, lat, lng, approval_status, reject_reason, residency_verified';
+  'id, title, description, price_per_visit, image_url, location, host_id, host_name, host_avatar, amenities, max_guests, rating, reviews_count, available_dates, available_time_slots, rooms, bathrooms, area, lat, lng, approval_status, reject_reason, residency_verified';
+// 상세 화면은 목록 칸에 전체 사진만 더해서 받는다. 동·호수는 공개 조회에 넣지 않는다.
+const HOUSE_DETAIL_COLS = `${HOUSE_LIST_COLS}, image_urls`;
+
+// 동·호수는 호스트, 관리자, 예약이 확정된 방문자에게만 행이 돌아온다.
+export async function fetchHouseLocationDetails(houseIds?: string[]): Promise<Record<string, string>> {
+  if (houseIds && houseIds.length === 0) return {};
+  const query = supabase.from('house_private_details').select('house_id, location_detail');
+  const { data, error } = await (houseIds ? query.in('house_id', houseIds) : query);
+  if (error) {
+    console.error('fetchHouseLocationDetails error', error);
+    return {};
+  }
+  return Object.fromEntries((data ?? []).map((r) => [r.house_id, r.location_detail]));
+}
 
 export async function fetchHouseFull(houseId: string): Promise<House | null> {
   const { data, error } = await supabase
     .from('houses')
-    .select('id, title, description, price_per_visit, image_url, image_urls, location, location_detail, host_id, host_name, host_avatar, amenities, max_guests, rating, reviews_count, available_dates, available_time_slots, rooms, bathrooms, area, lat, lng, approval_status, reject_reason, residency_verified')
+    .select(HOUSE_DETAIL_COLS)
     .eq('id', houseId)
     .maybeSingle();
   if (error || !data) return null;
@@ -162,7 +176,8 @@ export async function fetchHousesFull(): Promise<House[]> {
     console.error('fetchHousesFull error', error);
     return [];
   }
-  return (data as HouseRow[]).map(houseFromRow);
+  const details = await fetchHouseLocationDetails();
+  return (data as HouseRow[]).map(houseFromRow).map((h) => ({ ...h, locationDetail: details[h.id] ?? h.locationDetail }));
 }
 
 export async function fetchHouses(): Promise<House[]> {
