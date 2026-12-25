@@ -49,6 +49,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<House | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [hostIntent, setHostIntent] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [minRooms, setMinRooms] = useState<number>(0);
@@ -99,6 +100,12 @@ export default function App() {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUser || !hostIntent) return;
+    setActiveTab("host");
+    setHostIntent(false);
+  }, [currentUser, hostIntent]);
 
   // 관리자 탭에서만 사진·증빙 문서를 포함한 전체 매물을 받는다
   const [adminHouses, setAdminHouses] = useState<House[]>([]);
@@ -356,6 +363,7 @@ export default function App() {
     if (currentUser) {
       setActiveTab("host");
     } else {
+      setHostIntent(true);
       setIsAuthModalOpen(true);
     }
   };
@@ -699,7 +707,7 @@ export default function App() {
 
       {/* Auth Modal Trigger overlay */}
       {closePayment && <PaymentCloseButton close={closePayment} />}
-      {isAuthModalOpen && <AuthModal onClose={() => setIsAuthModalOpen(false)} onLoginSuccess={handleLoginSuccess} />}
+      {isAuthModalOpen && <AuthModal onClose={() => { setIsAuthModalOpen(false); setHostIntent(false); }} onLoginSuccess={handleLoginSuccess} />}
 
       {/* Footer */}
       <footer className="bg-white border-t border-neutral-200 mt-16 py-6 text-center text-xs text-neutral-400">
@@ -713,15 +721,15 @@ export default function App() {
 
 function LoginRequired({ onOpenAuth }: { onOpenAuth: () => void }) {
   return (
-    <div className="text-center py-20 bg-white border border-neutral-200 rounded-3xl p-6 max-w-md mx-auto space-y-4 animate-fadeIn">
-      <LogIn className="w-12 h-12 text-blue-600 mx-auto" />
+    <div className="text-center py-20 bg-white border border-neutral-200 rounded-[10px] p-6 max-w-md mx-auto space-y-4 animate-fadeIn">
+      <LogIn className="w-12 h-12 text-[#008000] mx-auto" />
       <h3 className="text-lg font-bold text-neutral-800">{T.app.loginRequiredTitle}</h3>
       <p className="text-xs text-neutral-400 font-semibold">
         {T.app.loginRequiredDesc}
       </p>
       <button
         onClick={onOpenAuth}
-        className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white font-bold text-xs py-2.5 px-5 rounded-xl cursor-pointer transition-colors"
+        className="bg-white border border-[#008000] text-[#008000] hover:bg-[#008000] hover:text-white font-bold text-xs py-2.5 px-5 rounded-[10px] cursor-pointer transition-colors"
       >
         {T.app.loginSignup}
       </button>

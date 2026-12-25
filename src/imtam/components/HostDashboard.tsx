@@ -430,6 +430,24 @@ export default function HostDashboard({
             </div>
           )}
 
+          {hostHouses.length === 0 && registrationStep === 1 && (
+            <section className="space-y-3 rounded-[10px] border border-neutral-200 bg-white p-4">
+              <h4 className="text-sm font-bold text-neutral-900">{T.registration.firstGuideTitle}</h4>
+              <ol className="grid gap-3 sm:grid-cols-3">
+                {T.registration.firstGuideSteps.map((step, index) => (
+                  <li key={step.title} className="flex gap-2.5">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[#008000] text-xs font-bold text-[#008000]">{index + 1}</span>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs font-bold text-neutral-800">{step.title}</p>
+                      <p className="text-xs leading-5 text-neutral-500">{step.description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-xs leading-5 text-neutral-500">{T.registration.firstGuidePrivacy}</p>
+            </section>
+          )}
+
           <div ref={formTopRef} className="scroll-mt-24 space-y-2" aria-live="polite">
             <p className="text-xs font-bold text-[#008000]">{T.registration.progress(registrationStep)} · {T.registration.steps[registrationStep - 1]}</p>
             <ol className="grid grid-cols-4 gap-2" aria-label={T.registration.summary}>{T.registration.steps.map((label, index) => <li key={label} aria-current={registrationStep === index + 1 ? "step" : undefined} className={`border-t-4 pt-2 text-xs ${registrationStep >= index + 1 ? "border-[#008000] text-[#008000]" : "border-neutral-200 text-neutral-500"}`}>{index + 1}. {label}</li>)}</ol>

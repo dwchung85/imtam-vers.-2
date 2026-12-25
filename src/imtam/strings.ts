@@ -14,6 +14,13 @@ export const T = {
     progress: (step: number) => `${step} / 4단계`,
     previous: "이전", next: "다음", summary: "등록 내용 확인",
     approvalNotice: "관리자 승인 후 노출됩니다",
+    firstGuideTitle: "첫 집 등록, 이렇게 진행돼요",
+    firstGuideSteps: [
+      { title: "집 정보와 사진 등록", description: "4단계 입력 후 제출해요." },
+      { title: "관리자 승인", description: "승인되면 둘러보기에 노출돼요." },
+      { title: "방문 신청 수락", description: "방문자가 예약하면 수락하고, 방문일에 만나요." },
+    ],
+    firstGuidePrivacy: "동·호수는 예약이 확정된 방문자에게만 공개돼요.",
     errors: {
       basic: "집 이름과 투어 비용, 방문자 수, 방·화장실 수, 넓이를 확인해 주세요.",
       location: "주소 검색으로 집 위치를 선택해 주세요.",
