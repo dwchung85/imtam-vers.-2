@@ -92,6 +92,13 @@
       "when": 1798171069853,
       "tag": "0012_residency_docs_private_and_booking_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798248068601,
+      "tag": "0013_house_approval_and_booking_content_guards",
+      "breakpoints": true
     }
   ]
 }
